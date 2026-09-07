@@ -9,13 +9,19 @@ npmRebuild: false
 toolsets:
   appimage: 1.0.3
 artifactBuildCompleted: "build/apprun-patch.test.mjs"
+afterPack: "build/verify-games.mjs"
 files:
   - "package.json"
   - from: "dist"
     to: "."
-    filter: ["main.js", "vision.js"]
+    filter: ["main.js", "poe1.js", "vision.js", "poe2/*.js"]
   - from: "../renderer/dist"
     to: "."
+  - from: "../poe2/renderer/dist"
+    to: "poe2"
+  - from: "../poe2"
+    to: "licenses/exiled-exchange-2"
+    filter: ["LICENSE"]
 extraMetadata:
   main: "main.js"
 nsis:

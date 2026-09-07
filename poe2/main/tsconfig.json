@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "node20",
+    "strict": true,
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+    "paths": {
+      "ini": ["../../main/node_modules/@types/ini/index.d.ts"],
+      "ws": ["../../main/node_modules/@types/ws/index.d.ts"],
+      "*": ["../../main/node_modules/*", "../../main/node_modules/@types/*"]
+    },
+    "typeRoots": ["../../main/node_modules/@types"]
+  },
+  "include": ["src/**/*.ts", "../ipc/**/*.ts"]
+}

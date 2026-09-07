@@ -34,13 +34,26 @@ npm run lint
 npm test
 npm run build
 
-cd ../main
+cd ../poe2/renderer
 npm ci
+npm run make-index-files
+npm run lint
+npm test
+npm run build
+
+cd ../../main
+npm ci
+npm test
 npm run build
 # We want to sign with a distribution certificate to ensure other users can
 # install without errors
 CSC_NAME="Certificate name in Keychain" npm run package
 ```
+
+PoE 2 development also needs `npm ci` and `npm run dev` in `poe2/renderer`
+(port 5174). Keep the PoE 1 renderer on port 5173. Use the tray's **Game** menu
+to select the active runtime. See [poe2/README.md](./poe2/README.md) for separate
+profile locations, upstream provenance and the metadata refresh workflow.
 
 # Dependency deprecation warnings
 

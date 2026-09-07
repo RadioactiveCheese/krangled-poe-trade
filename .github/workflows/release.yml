@@ -25,13 +25,26 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: renderer/package-lock.json
+          cache-dependency-path: |
+            renderer/package-lock.json
+            poe2/renderer/package-lock.json
       - run: npm ci
         working-directory: ./renderer
       - run: npm run make-index-files
         working-directory: ./renderer
       - run: npm run build
         working-directory: ./renderer
+      - run: npm ci
+        working-directory: ./poe2/renderer
+      - run: npm run make-index-files
+        working-directory: ./poe2/renderer
+      - run: npm run build
+        working-directory: ./poe2/renderer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: poe2-renderer-dist
+          path: ./poe2/renderer/dist
+          retention-days: 1
       - uses: actions/upload-artifact@v7
         with:
           name: renderer-dist
@@ -61,6 +74,10 @@ jobs:
         with:
           name: renderer-dist
           path: ./renderer/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: poe2-renderer-dist
+          path: ./poe2/renderer/dist
       - run: npm ci
         working-directory: ./main
       - run: npm run build
