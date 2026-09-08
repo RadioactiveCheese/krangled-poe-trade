@@ -1,7 +1,6 @@
 import path from 'path'
 import { app, Tray, Menu, shell, nativeImage, dialog } from 'electron'
 import type { ServerEvents } from './server'
-import { gameMenu } from './game-profile'
 
 export class AppTray {
   public overlayKey = 'Shift + Space'
@@ -36,7 +35,6 @@ export class AppTray {
 
   rebuildMenu () {
     const contextMenu = Menu.buildFromTemplate([
-      gameMenu('poe1'),
       {
         label: 'Settings/League',
         click: () => {

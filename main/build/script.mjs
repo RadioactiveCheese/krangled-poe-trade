@@ -12,8 +12,10 @@ const electronRunner = (() => {
       console.info('Restarting Electron process.')
 
       if (handle) handle.kill()
-      handle = child_process.spawn(electron, ['.'], {
-        stdio: 'inherit'
+      const env = { ...process.env }
+      delete env.ELECTRON_RUN_AS_NODE
+      handle = child_process.spawn(electron, ['.', ...process.argv.slice(2)], {
+        stdio: 'inherit', env
       })
     }
   }
@@ -30,7 +32,8 @@ await esbuild.build({
   entryPoints: ['src/launcher.ts'],
   bundle: true,
   platform: 'node',
-  external: ['electron'],
+  external: ['electron', 'get-windows'],
+  define: { 'process.env.KRANGLED_DEV_BUILD': isDev ? '"true"' : 'null' },
   outfile: 'dist/main.js'
 })
 

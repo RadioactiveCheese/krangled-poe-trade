@@ -1,3 +1,4 @@
+import { TradeNumberColors, parseModBlock as parseSharedModBlock, parseFetchResult as parseSharedTooltip, type DisplayItem as SharedDisplayItem, type DisplayItemLine } from "@krangled/web/price-check/trade/trade-tooltip";
 import { ItemCategory, ParsedItem, ItemRarity } from "@/parser";
 import {
   ItemFilters,
@@ -217,30 +218,7 @@ enum TradePropType {
   RitualStoneOtherMonsters,
 }
 
-enum TradeNumberColors {
-  White = 0,
-  Augmented = 1,
-  Unmet = 2,
-  Physical = 3,
-  Fire = 4,
-  Cold = 5,
-  Lightning = 6,
-  Chaos = 7,
-  Unique = 8,
-  Unreachable = 9,
-  Currency = 10,
-  Reward = 11,
-  Divination = 12,
-  SanctumBoon = 13,
-  SanctumCurse = 14,
-  SanctumPact = 15,
-  GrantedSkill = 25,
-  Enchant = 8729,
-  Fractured = 8730,
-  Desecrated = 8731,
-  Sanctified = 8732,
-  Mutated = 8733,
-}
+
 
 interface FilterBoolean {
   option?: "true" | "false";
@@ -485,13 +463,7 @@ export interface FetchResultExtended {
   hashes?: Record<string, TradeModHashes[]>;
 }
 
-export interface DisplayItemLine {
-  // text should include colon if required...
-  text: string;
-  tier?: string;
-  value?: string | number;
-  color: TradeNumberColors;
-}
+export type { DisplayItemLine } from "@krangled/web/price-check/trade/trade-tooltip";
 export enum DisplayFrameType {
   Normal = 0,
   Magic = 1,
@@ -502,7 +474,7 @@ export enum DisplayFrameType {
   RunicUnique = 14,
 }
 
-export interface DisplayItem {
+export interface DisplayItem extends Omit<SharedDisplayItem, "sockets"> {
   title: string[];
   rarity: ItemRarity;
   frameType?: DisplayFrameType;
@@ -1531,11 +1503,23 @@ function parseFetchResult(result: FetchResult): PricingResult["displayItem"] {
     itemTags.push({ text: _$.SANCTIFIED, color: TradeNumberColors.Sanctified });
   }
 
+  const shared = parseSharedTooltip({ item: {
+    properties: result.item.properties,
+    extended: { ...result.item.extended },
+  } });
   const displayItem: PricingResult["displayItem"] = {
+    influences: [],
+    summary: shared.summary,
     title,
     rarity: result.item.rarity,
     frameType: result.item.frameType,
-    nameBlock: buildNameBlock(result.item.extended, result.item.properties),
+    nameBlock: shared.nameBlock?.map(line => ({
+      ...line,
+      text: parseAffixStrings(line.value === "" ? line.text.replace(/: $/, "") : line.text),
+      value: typeof line.value === "string" ? parseAffixStrings(line.value) : line.value,
+      // Property type IDs belong to separate game schemas.
+      propType: undefined,
+    })),
     itemProps: buildItemProps(result.item.ilvl, result.item.requirements),
     grantSkill: buildGrantSkillBlock(result.item.grantedSkills),
     ...parseMods(result),
@@ -1598,30 +1582,35 @@ function parseMods(result: FetchResult): {
       TradeNumberColors.Fractured,
       modMetadata?.fractured,
       modHashes?.fractured,
+      "fractured",
     ),
     explicitMods: parseModBlock(
       result.item.explicitMods,
       undefined,
       modMetadata?.explicit,
       modHashes?.explicit,
+      "explicit",
     ),
     craftedMods: parseModBlock(
       result.item.craftedMods,
       undefined,
       modMetadata?.crafted,
       modHashes?.crafted,
+      "crafted",
     ),
     desecratedMods: parseModBlock(
       result.item.desecratedMods,
       TradeNumberColors.Desecrated,
       modMetadata?.desecrated,
       modHashes?.desecrated,
+      "desecrated",
     ),
     mutatedMods: parseModBlock(
       result.item.mutatedMods,
       TradeNumberColors.Mutated,
       modMetadata?.mutated,
       modHashes?.mutated,
+      "mutated",
     ),
     pseudoMods: parseModBlock(
       result.item.pseudoMods,
@@ -1637,188 +1626,12 @@ function parseModBlock(
   color: TradeNumberColors = TradeNumberColors.Augmented,
   mods?: TradeModMetadata[],
   hashes?: TradeModHashes[],
+  category?: DisplayItemLine["modCategory"],
 ): DisplayItemLine[] | undefined {
-  // separate function, allow doing complex parsing later if needed
-  if (!translated) return undefined;
-  if (!translated.length) return [];
-  if (typeof translated[0] === "string") {
-    return (translated as string[]).map((s, index) => {
-      const tier = getTier(index, mods, hashes);
-      return { text: parseAffixStrings(s), color, tier };
-    });
-  }
-  return (translated as FetchResultMod[]).map((s) => {
-    return {
-      text: parseAffixStrings(s.description),
-      color,
-      tier: getTierV2(s.mods),
-    };
-  });
-}
-
-function getTier(
-  displayIndex: number,
-  mods?: TradeModMetadata[],
-  hashes?: TradeModHashes[],
-): string | undefined {
-  if (!mods?.length) return;
-
-  const hashEntry = hashes?.[displayIndex];
-  if (!hashEntry) return;
-
-  const modIndexes = hashEntry[1];
-  if (!modIndexes) return;
-
-  return modIndexes
-    .map((modIndex) => mods[modIndex]?.tier)
-    .filter((tier) => tier != null)
-    .join(" + ");
-}
-
-function getTierV2(mods: FetchModInfo[] | undefined): string | undefined {
-  if (!mods?.length) return;
-
-  return mods.map((mod) => mod.tier).join(" + ");
-}
-
-function buildNameBlock(
-  extended: FetchResult["item"]["extended"],
-  props: FetchResult["item"]["properties"],
-): DisplayItem["nameBlock"] {
-  const block: Array<{
-    text: string;
-    value: string | number;
-    color: TradeNumberColors;
-  }> = [];
-  if (!props || !extended) return block;
-
-  // put everything from props in the block, but replace certain ones
-  if (props) {
-    let hasDamage = false;
-    for (const prop of props) {
-      const { name, values, type } = prop;
-      let text: string | undefined;
-      switch (type) {
-        // TODO: swap to dps from extended
-        case TradePropType.WeaponPhysicalDamage:
-          block.push({
-            text: "item.physical_dps",
-            value: extended.pdps!,
-            color: useColor(extended.pdps_aug),
-          });
-          hasDamage = true;
-          continue;
-        case TradePropType.WeaponElementalDamage:
-          block.push({
-            text: "item.elemental_dps",
-            value: extended.edps!,
-            color: useColor(extended.edps_aug),
-          });
-          hasDamage = true;
-          continue;
-
-        case TradePropType.ArmourReduction:
-          block.push({
-            text: "item.armour",
-            value: extended.ar!,
-            color: useColor(extended.ar_aug) || values[0][1],
-          });
-          continue;
-        case TradePropType.ArmourEvasion:
-          block.push({
-            text: "item.evasion_rating",
-            value: extended.ev!,
-            color: useColor(extended.ev_aug) || values[0][1],
-          });
-          continue;
-        case TradePropType.ArmourEnergyShield:
-          block.push({
-            text: "item.energy_shield",
-            value: extended.es!,
-            color: useColor(extended.es_aug) || values[0][1],
-          });
-          continue;
-
-        case TradePropType.ArmourWard:
-          block.push({
-            text: "item.runic_ward",
-            value: extended.ward!,
-            color: useColor(extended.ward_aug) || values[0][1],
-          });
-          continue;
-
-        case TradePropType.Quality:
-          text = `${parseAffixStrings(name)}: {0}`;
-          break;
-
-        case TradePropType.WeaponSpeed:
-          text = "item.aps";
-          break;
-        case TradePropType.WeaponCriticalChance:
-          text = "item.crit";
-          break;
-        case TradePropType.WeaponReloadTime:
-          text = "item.reload_time";
-          break;
-        case TradePropType.ShieldBlock:
-          text = "item.block";
-          break;
-        case TradePropType.Spirit:
-          text = "item.spirit";
-          break;
-
-        // map stuffs
-        case TradePropType.MapTier:
-          text = "item.map_tier";
-          break;
-        case TradePropType.MapPortals:
-          text = "item.map_revives";
-          break;
-        case TradePropType.MapPackSizeBonus:
-          text = "item.map_pack_size";
-          break;
-        case TradePropType.MapMagicMonstersQuantityBonus:
-          text = "item.map_magic_monsters";
-          break;
-        case TradePropType.MapRareMonstersQuantityBonus:
-          text = "item.map_rare_monsters";
-          break;
-        case TradePropType.MapMapItemDropChanceBonus:
-          text = "item.map_drop_chance";
-          break;
-        case TradePropType.MapRarityBonus:
-          text = "item.map_item_rarity";
-          break;
-        case TradePropType.MapGoldQuantityBonus:
-          text = "item.map_gold";
-          break;
-        case TradePropType.MapQuantityBonus:
-          // text = "item.map_item_quantity";
-          break;
-      }
-
-      block.push({
-        text: text ?? `${parseAffixStrings(name)} `,
-        // if we have a value, there should only be one probably...
-        value: values.length ? values[0][0] : "",
-        color: values.length ? values[0][1] : TradeNumberColors.White,
-      });
-    }
-    if (hasDamage) {
-      const dpsIndex = block.findIndex((line) => line.text.includes("dps"));
-      block.splice(dpsIndex, 0, {
-        text: "item.total_dps",
-        value: extended.dps!,
-        color: useColor(extended.dps_aug),
-      });
-    }
-
-    return block;
-  }
-
-  function useColor(use: boolean | undefined) {
-    return use ? TradeNumberColors.Augmented : TradeNumberColors.White;
-  }
+  return parseSharedModBlock(translated, color, mods, hashes, category)?.map(line => ({
+    ...line,
+    text: parseAffixStrings(line.text),
+  }));
 }
 
 function buildItemProps(

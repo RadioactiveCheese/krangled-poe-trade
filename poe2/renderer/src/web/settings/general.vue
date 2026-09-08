@@ -42,6 +42,7 @@
         <span>px</span>
       </div>
     </div>
+    <ThemeSettings :config="config" />
     <ui-checkbox class="mb-4" v-model="restoreClipboard">{{
       t(":restore_clipboard")
     }}</ui-checkbox>
@@ -128,10 +129,11 @@ import UiRadio from "@/web/ui/UiRadio.vue";
 import UiCheckbox from "@/web/ui/UiCheckbox.vue";
 import { configModelValue, configProp } from "./utils";
 import { AppConfig } from "@/web/Config";
+import ThemeSettings from "@krangled/web/settings/ThemeSettings.vue";
 
 export default defineComponent({
   name: "settings.general",
-  components: { UiRadio, UiCheckbox },
+  components: { UiRadio, UiCheckbox, ThemeSettings },
   props: configProp(),
   setup(props) {
     const { t } = useI18nNs("settings");

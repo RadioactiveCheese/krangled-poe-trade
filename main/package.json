@@ -20,6 +20,7 @@
   "main": "dist/main.js",
   "dependencies": {
     "electron-overlay-window": "4.1.0",
+    "get-windows": "9.3.0",
     "uiohook-napi": "1.5.5"
   },
   "devDependencies": {

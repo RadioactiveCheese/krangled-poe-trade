@@ -11,7 +11,11 @@ import { addFileUploadRoutes } from "./host-files/file-uploads";
 import type { AppUpdater } from "./AppUpdater";
 import type { Logger } from "./RemoteLogger";
 
+import { addThemeRoutes } from "../../../main/src/theme-routes";
+import { ThemeStore } from "../../../main/src/host-files/ThemeStore";
+
 export const server = createServer();
+addThemeRoutes(server, new ThemeStore(path.join(__dirname, process.env.VITE_DEV_SERVER_URL ? "../../../renderer/public/themes" : "../themes")));
 const websocketServer = new WebSocketServer({ noServer: true });
 let lastActiveClient: WebSocket;
 
@@ -21,6 +25,7 @@ if (!process.env.VITE_DEV_SERVER_URL) {
   server.addListener("request", (req, res) => {
     if (
       req.url?.startsWith("/config") ||
+      req.url?.startsWith("/user-theme") ||
       req.url?.startsWith("/uploads") ||
       req.url?.startsWith("/proxy")
     )

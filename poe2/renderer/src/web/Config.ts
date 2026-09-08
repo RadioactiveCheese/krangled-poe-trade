@@ -1,4 +1,5 @@
 import { reactive as deepReactive, shallowRef, toRaw } from "vue";
+import { applyTheme, type AppTheme } from "@krangled/web/theme";
 import isDeepEqual from "fast-deep-equal";
 import { Host } from "@/web/background/IPC";
 import { HostConfig, ShortcutAction } from "@ipc/types";
@@ -25,6 +26,7 @@ export function AppConfig(type?: string) {
 export function updateConfig(updates: Config) {
   _config.value = deepReactive(JSON.parse(JSON.stringify(updates)));
   document.documentElement.style.fontSize = `${_config.value!.fontSize}px`;
+  applyTheme(_config.value!.theme);
 }
 
 export function saveConfig(opts?: { isTemporary: boolean }) {
@@ -148,6 +150,7 @@ export interface Config {
   realm: "pc-ggg" | "pc-garena";
   widgets: widget.Widget[];
   fontSize: number;
+  theme: AppTheme;
   showAttachNotification: boolean;
   overlayAlwaysClose: boolean;
   enableAlphas: boolean;
@@ -207,6 +210,7 @@ export const defaultConfig = (): Config => ({
   preferredTradeSite: "default",
   realm: "pc-ggg",
   fontSize: 16,
+  theme: "default",
   widgets: widgetRegistry.widgets.reduce<widget.Widget[]>(
     (widgets, { widget }) => {
       const res: widget.Widget[] = [];
@@ -233,6 +237,7 @@ export const defaultConfig = (): Config => ({
 });
 
 function upgradeConfig(_config: Config): Config {
+  _config.theme ??= "default";
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const config = _config as Omit<Config, "widgets"> & {
     widgets: Array<Record<string, any>>;

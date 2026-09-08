@@ -10,6 +10,8 @@ toolsets:
   appimage: 1.0.3
 artifactBuildCompleted: "build/apprun-patch.test.mjs"
 afterPack: "build/verify-games.mjs"
+asarUnpack:
+  - "node_modules/get-windows/main"
 files:
   - "package.json"
   - from: "dist"

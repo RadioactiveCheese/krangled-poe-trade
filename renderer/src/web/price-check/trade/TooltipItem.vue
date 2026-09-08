@@ -1,17 +1,19 @@
 <template>
   <div v-if="item" class="flex flex-row items-start max-w-[57.6rem] shadow-2xl">
     <div v-if="item.icon" class="flex-none bg-gray-800 bg-opacity-80 self-stretch flex items-center">
+      <slot name="item-image">
       <ui-detailed-item-img
         :icon="item.icon.url"
         :item-width="item.icon.w"
         :item-height="item.icon.h"
         :sockets="item.sockets"
       />
+      </slot>
     </div>
     <div class="flex flex-col min-w-[22rem] max-w-[43.2rem] bg-black text-center border border-gray-700 font-poe">
       <div
         class="relative flex flex-col items-center justify-center text-base px-12 leading-tight overflow-hidden font-poe-sc"
-        :class="$style[`${frameRarity}-title`]"
+        :class="$style[`${frameRarity}-${[12, 13, 14].includes(item.frameType ?? -1) ? 'runic' : 'title'}`]"
       >
         <div v-if="item.title.length" class="relative z-10">{{ item.title[0] }}</div>
         <div v-if="item.title.length > 1" class="relative z-10">{{ item.title[1] }}</div>
@@ -40,7 +42,7 @@
                 v-for="affix in group"
                 :key="`${affix.modName}-${affix.tier}-${affix.lines[0].text}`"
                 data-testid="affix-row"
-                class="grid grid-cols-[max-content_minmax(13rem,1fr)_6rem] items-center min-h-[1.375rem]"
+                class="grid grid-cols-[max-content_minmax(13rem,1fr)_6rem] gap-x-2 items-center min-h-[1.375rem]"
               >
                 <span
                   data-testid="affix-roll-range"
@@ -142,13 +144,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { CSSProperties } from 'vue'
-import type { PricingResult } from './pathofexile-trade'
+import type { DisplayItem } from './trade-tooltip'
 import { groupAffixesByMod, makeupViewEnabled } from './trade-tooltip'
 import type { DisplayInfluence, DisplayItemLine, DisplayItemSymbol } from './trade-tooltip'
-import UiDetailedItemImg from '@/web/ui/UiDetailedItemImg.vue'
+import UiDetailedItemImg from '../../ui/UiDetailedItemImg.vue'
 
 const props = defineProps<{
-  result: PricingResult
+  result: { displayItem?: DisplayItem }
 }>()
 
 const item = computed(() => props.result.displayItem)
@@ -231,6 +233,8 @@ const sections = computed(() => {
     { key: 'nameBlock', content: display.nameBlock },
     { key: 'itemProps', content: display.itemProps },
     { key: 'enchantMods', content: display.enchantMods },
+    { key: 'runeMods', content: display.runeMods },
+    { key: 'grantSkill', content: display.grantSkill },
     { key: 'implicitMods', content: display.implicitMods },
     {
       key: 'explicitMods',
@@ -239,10 +243,13 @@ const sections = computed(() => {
         display.fracturedMods,
         display.explicitMods,
         display.craftedMods,
+        display.desecratedMods,
+        display.mutatedMods,
         display.veiledMods
       ].flatMap(group => group ?? [])
     },
     // One section for all tags, so no separator lands between them.
+    { key: 'pseudoMods', content: display.pseudoMods },
     { key: 'itemTags', content: display.itemTags }
   ]
   return result.map(({ key, content }) => ({ key, content: content?.map(toDisplayRow) }))
@@ -262,6 +269,8 @@ const makeupGroups = computed(() => {
     display.fracturedMods,
     display.explicitMods,
     display.craftedMods,
+    display.desecratedMods,
+    display.mutatedMods,
     display.veiledMods
   ]).map(affix => ({
     ...affix,
@@ -422,4 +431,32 @@ function veiledArt (line: DisplayItemLine): string | undefined {
 .number-color-8734 {
   @apply text-poe-crafted;
 }
+/* PoE 2 runic frames use the same scalable layout as the regular frames. */
+.Magic-runic, .Rare-runic, .Unique-runic {
+  background-position: top left, top right, top center;
+  background-repeat: no-repeat, no-repeat, repeat-x;
+}
+.Magic-runic {
+  @apply text-magic h-[2.125rem];
+  background-image: url('/images/item-display/runic-magic-left.png'), url('/images/item-display/runic-magic-right.png'), url('/images/item-display/runic-magic-middle.png');
+  background-size: 1.8125rem auto, 1.8125rem auto, 1.8125rem auto;
+}
+.Rare-runic {
+  @apply text-rare h-14;
+  background-image: url('/images/item-display/runic-rare-double-left.png'), url('/images/item-display/runic-rare-double-right.png'), url('/images/item-display/runic-rare-double-middle.png');
+  background-size: 2.875rem auto, 2.875rem auto, 2.875rem auto;
+}
+.Unique-runic {
+  @apply text-unique h-14;
+  background-image: url('/images/item-display/runic-unique-double-left.png'), url('/images/item-display/runic-unique-double-right.png'), url('/images/item-display/runic-unique-double-middle.png');
+  background-size: 2.875rem auto, 2.875rem auto, 2.875rem auto;
+}
+.number-color-8731 { color: #276749; }
+.number-color-8732 { color: #fbd38d; }
+.number-color-8733 { color: #881337; }
+.number-color-9, .number-color-11 { @apply text-white; }
+.number-color-13 { @apply text-gray-500; }
+.number-color-14 { @apply text-purple-300; }
+.number-color-15 { @apply text-pink-200; }
+.number-color-25 { @apply text-poe-augmented; }
 </style>

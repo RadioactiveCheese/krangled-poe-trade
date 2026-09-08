@@ -394,3 +394,44 @@ describe('Trade listing tooltip modifier lines', () => {
     }
   })
 })
+
+
+describe('Shared PoE 2 tooltip presentation', () => {
+  it('preserves PoE 2 sections, runic frames and the game-specific image slot in makeup view', () => {
+    makeupViewEnabled.value = true
+    const wrapper = mount(TooltipItem, {
+      props: { result: { displayItem: {
+        title: ['Runic fixture'], rarity: 'Rare', frameType: 13, influences: [],
+        icon: { url: '/fixture.png', w: 2, h: 3 },
+        runeMods: [{ text: 'Rune modifier', color: TradeNumberColors.Enchant }],
+        grantSkill: [{ text: 'Grants skill', color: TradeNumberColors.GrantedSkill }],
+        explicitMods: [{ text: 'Normal modifier', color: TradeNumberColors.Augmented, modName: 'Shared name', tier: 'P1', modCategory: 'explicit' }],
+        desecratedMods: [{ text: 'Desecrated modifier', color: TradeNumberColors.Desecrated, modName: 'Shared name', tier: 'P1', modCategory: 'desecrated' }],
+        mutatedMods: [{ text: 'Mutated modifier', color: TradeNumberColors.Mutated }],
+        pseudoMods: [{ text: 'Pseudo modifier', color: TradeNumberColors.Augmented }],
+        itemTags: [{ text: 'Sanctified', color: TradeNumberColors.Sanctified }]
+      } } },
+      slots: { 'item-image': '<span data-testid="poe2-sockets">Rune sockets</span>' }
+    })
+    expect(wrapper.find('[data-testid="poe2-sockets"]').exists()).toBe(true)
+    expect(wrapper.html()).toContain('Rare-runic')
+    for (const text of ['Rune modifier', 'Grants skill', 'Normal modifier', 'Desecrated modifier', 'Mutated modifier', 'Pseudo modifier', 'Sanctified']) {
+      expect(wrapper.text()).toContain(text)
+    }
+    // Identically named modifiers from different sources must remain separate.
+    expect(wrapper.findAll('[data-testid="affix-row"]')).toHaveLength(3)
+  })
+
+  it('keeps runic uniques in the standard tooltip view', () => {
+    makeupViewEnabled.value = true
+    const wrapper = mount(TooltipItem, {
+      props: { result: { displayItem: {
+        title: ['Runic unique'], rarity: 'Unique', frameType: 14, influences: [],
+        explicitMods: [{ text: 'Unique modifier', color: TradeNumberColors.Unique }]
+      } } }
+    })
+    expect(wrapper.html()).toContain('Unique-runic')
+    expect(wrapper.find('[data-testid="affix-makeup"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Unique modifier')
+  })
+})

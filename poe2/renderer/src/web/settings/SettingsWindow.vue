@@ -120,6 +120,7 @@ import {
   pushHostConfig,
   Config,
 } from "@/web/Config";
+import { applyTheme } from "@krangled/web/theme";
 import { APP_PATRONS } from "@/assets/data";
 import { Host } from "@/web/background/IPC";
 import type {
@@ -209,6 +210,7 @@ export default defineComponent({
             shuffle(APP_PATRONS.filter((row) => row.style === i)),
           );
         } else {
+          applyTheme(AppConfig().theme);
           configClone.value = null;
           if (selectedWmId.value != null) {
             selectedWmId.value = null;

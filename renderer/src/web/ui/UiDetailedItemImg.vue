@@ -27,7 +27,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { CSSProperties } from 'vue'
-import type { DisplaySocket } from '@/web/price-check/trade/trade-tooltip'
+import type { DisplaySocket } from '../price-check/trade/trade-tooltip'
 
 const props = withDefaults(defineProps<{
   icon: string

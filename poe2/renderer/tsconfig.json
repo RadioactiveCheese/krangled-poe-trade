@@ -12,6 +12,7 @@
     "useDefineForClassFields": true,
     "sourceMap": true,
     "paths": {
+      "@krangled/*": ["../../renderer/src/*"],
       "@/*": ["./src/*"],
       "@ipc/*": ["../ipc/*"],
       "@specs/*": ["./specs/*"]

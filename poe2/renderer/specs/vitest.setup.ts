@@ -151,6 +151,7 @@ export const defaultConfigMock = (overrides: Partial<Config> = {}) => {
       } as any,
       /* eslint-enable */
     ],
+    theme: "default",
     fontSize: 12,
     showAttachNotification: true,
     overlayAlwaysClose: false,

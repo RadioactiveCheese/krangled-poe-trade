@@ -18,7 +18,9 @@ import { Host } from "./web/background/IPC";
     },
   );
 
-  const app = createApp(App);
+  const root = import.meta.env.DEV && new URLSearchParams(location.search).has('dev-preview')
+    ? (await import('./web/dev/PresentationPreview.vue')).default : App;
+  const app = createApp(root, { config: AppConfig() });
   app.use(i18nPlugin);
   app.mount("#app");
   if (import.meta.env.DEV) {

@@ -2,9 +2,9 @@
 
 The PoE 2 runtime is imported from [Kvan7/Exiled-Exchange-2](https://github.com/Kvan7/Exiled-Exchange-2), master commit `cca30662bf31eaf38bd711e2ec1a6b899a06c40e` (v0.16.3), inspected on 2026-09-07. Its MIT license is retained here and included in packaged applications.
 
-Krangled ships one installer and updater. Select **Game → Path of Exile / Path of Exile 2** from the tray menu; changing games restarts the application. Existing installations default to PoE 1. The selected game is remembered in `game.json` inside Krangled's user-data directory.
+Krangled ships one installer and updater. It detects the running game at startup and follows the focused game automatically. Each game retains its own keybinds and settings. Switching game focus restarts the overlay with the matching profile; focusing the overlay or another application keeps the current profile. With neither game running, `game.json` supplies the last detected game as a startup hint (PoE 1 on a fresh installation).
 
-PoE 1 retains `apt-data/config.json`. PoE 2 uses `apt-data/poe2/config.json`, separate uploads and library files, and a separate Electron session cache. Each runtime owns its parser, item/stat metadata, trade endpoints, leagues, renderer and IPC types. This preserves existing Krangled PoE 1 behavior while importing the complete EE2 PoE 2 implementation. Krangled-specific PoE 1 UI enhancements are not automatically ported to the PoE 2 renderer.
+PoE 1 retains `apt-data/config.json`. PoE 2 uses `apt-data/poe2/config.json`, separate uploads and library files, and a separate Electron session cache. Each runtime owns its parser, item/stat metadata, trade endpoints, leagues, renderer and IPC types. This preserves existing Krangled PoE 1 behavior while importing the complete EE2 PoE 2 implementation. Krangled’s existing themes and enhanced tooltip display are shared directly with the PoE 2 renderer.
 
 ## Development and validation
 
@@ -28,7 +28,7 @@ Tests generate data indexes. If building without running tests first, run `npm r
 
 ## Local changes to the imported source
 
-- Krangled branding, issue/release links, shared update destination and tray game selector.
+- Krangled branding, issue/release links, shared update destination and automatic game detection.
 - Separate PoE 2 config, upload, OCR and library paths.
 - Native host uses Krangled's dependencies; the optional upstream development extension installer is omitted.
 - PoE 2 live metadata refresh accepts additions, removals and renames even when entry counts do not grow. HTTP errors and empty responses preserve the last good snapshot; superseded requests cannot overwrite it.
@@ -36,6 +36,17 @@ Tests generate data indexes. If building without running tests first, run `npm r
 - Imported campaign-log tests handle CRLF fixtures and assert timestamps in local time.
 
 The original upstream renderer tests remain included. Future imports should compare this pinned commit with the desired EE2 revision and reconcile the changes above; do not replace the root PoE 1 renderer with the PoE 2 tree.
+
+Game detection uses the foreground window's process identity and exact window title, including each profile's custom title. The native `get-windows` dependency supports Windows, macOS and X11; the existing Linux overlay requires X11 as well. Detection does not request macOS screen recording or accessibility permission; where titles are unavailable it uses the game process's application path. Window information is used locally for game selection and is not logged or sent to a service.
+
+## Shared Krangled presentation
+
+Krangled's root renderer owns the theme loader, theme settings, global styles,
+fonts, tooltip component, affix metadata parsing, makeup view, and summary footer.
+PoE 2 imports those components directly. Its adapter retains rune sockets,
+granted skills, runic headers, desecrated and mutated modifiers, and localized
+PoE 2 text. Shared theme files are served from the same user folder in both games.
+The PoE 2 Vite build includes shared presentation assets automatically.
 
 ## Authoritative metadata audit
 

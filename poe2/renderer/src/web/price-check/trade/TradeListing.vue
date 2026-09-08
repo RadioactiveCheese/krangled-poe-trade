@@ -13,6 +13,10 @@
         api="trade"
       />
       <div class="flex-1"></div>
+      <button v-if="list && item.rarity !== 'Unique'" class="rounded px-2 mr-1"
+        :class="makeupView ? 'bg-gray-600 text-gray-200' : 'bg-gray-700 text-gray-400'"
+        title="Show modifier names, tiers, and roll ranges" @click="makeupView = !makeupView"
+      ><i class="fas fa-layer-group text-xs" /> Item makeup</button>
       <trade-links v-if="list" :get-link="makeTradeLink" />
     </div>
 
@@ -127,6 +131,7 @@
 </template>
 
 <script lang="ts">
+import { makeupViewEnabled } from "@krangled/web/price-check/trade/trade-tooltip";
 import {
   defineComponent,
   computed,
@@ -233,6 +238,7 @@ export default defineComponent({
     });
 
     return {
+      makeupView: makeupViewEnabled,
       t,
       list: searchResult,
       groupedResults: computed(() => {

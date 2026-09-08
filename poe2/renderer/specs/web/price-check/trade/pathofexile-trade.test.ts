@@ -61,3 +61,42 @@ describe("pathofexile-trade tooltip parsing", () => {
     expect(tiers).toEqual(["P19", "S1", "S1", "S1"]);
   });
 });
+
+
+describe('Krangled tooltip foundation', () => {
+  beforeEach(async () => { setupTests(); await init('en'); });
+  it('retains named affix ranges and summaries from EE2 fetch metadata', () => {
+    const result = getFetchResult('ece06af2');
+    const display = __testExports.parseFetchResult(result)!;
+    expect(display.explicitMods?.[0].modName).toBe("Journeyman's");
+    expect(display.explicitMods?.[0].affixParts?.[0].level).toBe(11);
+    expect(display.explicitMods?.[0].affixParts?.[0].range).toBe("20–24, 21–46");
+    expect(display.summary?.length).toBeGreaterThan(0);
+  });
+  it('keeps PoE 2 sections and socket data alongside the shared affix model', () => {
+    const result = getFetchResult('ece06af2');
+    result.item.runeMods = ['20% increased Armour'];
+    result.item.desecratedMods = ['+30 to maximum Life'];
+    result.item.mutatedMods = ['+15 to Strength'];
+    result.item.pseudoMods = ['10% increased Effect'];
+    result.item.sanctified = true;
+    const display = __testExports.parseFetchResult(result)!;
+    expect(display.runeMods?.[0].text).toBe('20% increased Armour');
+    expect(display.desecratedMods?.[0].color).toBe(8731);
+    expect(display.mutatedMods?.[0].color).toBe(8733);
+    expect(display.pseudoMods?.[0].text).toBe('10% increased Effect');
+    expect(display.itemTags?.some(tag => tag.color === 8732)).toBe(true);
+    expect(display.sockets).toEqual(result.item.sockets);
+  });
+});
+
+
+it('formats PoE 2 properties with the shared parser without placeholders or duplicate DPS', async () => {
+  setupTests(); await init('en');
+  const display = __testExports.parseFetchResult(getFetchResult('2fa2f1ee'))!;
+  expect(display.nameBlock?.some(line => line.text.includes('{0}'))).toBe(false);
+  expect(display.nameBlock?.find(line => line.text.startsWith('Quality'))?.value).toBe('+20%');
+  expect(display.nameBlock?.find(line => line.text.startsWith('Physical Damage'))?.value).toBe('454-639');
+  expect(display.summary?.find(line => line.label === 'DPS')?.value).toBe('819.75');
+  expect(display.nameBlock?.some(line => /DPS/i.test(line.text))).toBe(false);
+});

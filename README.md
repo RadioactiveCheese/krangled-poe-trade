@@ -5,9 +5,9 @@ built on [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) and
 [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), with support
 for krangled league mechanics and fork-specific features.
 
-Select **Game → Path of Exile / Path of Exile 2** in the tray menu. Switching
-games restarts the app and remembers your choice. Each game has separate
-settings, leagues and item data; existing installations start in PoE 1 mode.
+Krangled detects which game is running and follows the game you focus.
+Each game keeps its own keybinds, settings, leagues and item data. Switching
+between the games automatically restarts the overlay with the matching profile.
 See the [PoE 2 integration notes](./poe2/README.md) for implementation details
 and the differences between the two modes.
 
@@ -39,7 +39,7 @@ See [DEVELOPING.md](./DEVELOPING.md)
 
 ### Custom themes
 
-Custom themes are currently available in PoE 1 mode.
+Both games use Krangled’s themes and enhanced tooltip display.
 
 Choose a theme under **Settings → General → Theme**. Besides Default, every
 theme is just a `.css` file: the app ships with Path of Exile-inspired presets,

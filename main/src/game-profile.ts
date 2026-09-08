@@ -1,4 +1,4 @@
-import { app, dialog, type MenuItemConstructorOptions } from 'electron'
+import { app } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -13,26 +13,21 @@ export function selectedGame (): Game {
   }
 }
 
-export function gameMenu (active: Game): MenuItemConstructorOptions {
-  return {
-    label: 'Game',
-    submenu: (['poe1', 'poe2'] as const).map(game => ({
-      label: game === 'poe1' ? 'Path of Exile' : 'Path of Exile 2',
-      type: 'radio',
-      checked: game === active,
-      click: () => {
-        if (game === active) return
-        try {
-          const directory = app.getPath('userData')
-          fs.mkdirSync(directory, { recursive: true })
-          fs.writeFileSync(path.join(directory, 'game.json.tmp'), JSON.stringify({ game }))
-          fs.renameSync(path.join(directory, 'game.json.tmp'), path.join(directory, 'game.json'))
-          app.relaunch()
-          app.quit()
-        } catch (error) {
-          dialog.showErrorBox('Could not switch games', String(error))
-        }
-      }
-    }))
+export function rememberGame (game: Game) {
+  const directory = app.getPath('userData')
+  fs.mkdirSync(directory, { recursive: true })
+  fs.writeFileSync(path.join(directory, 'game.json.tmp'), JSON.stringify({ game }))
+  fs.renameSync(path.join(directory, 'game.json.tmp'), path.join(directory, 'game.json'))
+}
+
+export function gameWindowTitles (): Record<Game, string> {
+  const titles = { poe1: 'Path of Exile', poe2: 'Path of Exile 2' }
+  for (const game of ['poe1', 'poe2'] as const) {
+    try {
+      const file = game === 'poe1' ? 'apt-data/config.json' : 'apt-data/poe2/config.json'
+      const config = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), file), 'utf8'))
+      if (typeof config.windowTitle === 'string' && config.windowTitle.trim()) titles[game] = config.windowTitle
+    } catch {}
   }
+  return titles
 }

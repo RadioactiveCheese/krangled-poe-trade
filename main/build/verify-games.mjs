@@ -8,9 +8,11 @@ export default function verifyGames (context) {
   const files = new Set(listPackage(archive).map(file => file.replaceAll('\\', '/')))
   const required = [
     'main.js', 'poe1.js', 'vision.js', 'poe2/main.js', 'poe2/vision.js',
-    'index.html', 'poe2/index.html', 'licenses/exiled-exchange-2/LICENSE'
+    'index.html', 'poe2/index.html', 'licenses/exiled-exchange-2/LICENSE',
+    'node_modules/get-windows/index.js'
   ]
   for (const prefix of ['', 'poe2/']) {
+    required.push(`${prefix}themes/default.css`, `${prefix}themes/vaal-corruption.css`, `${prefix}images/item-display/runic-rare-double-left.png`)
     for (const language of ['en', 'ru', 'cmn-Hant', 'ko']) {
       for (const name of ['items.ndjson', 'stats.ndjson', 'items-name.index.bin', 'items-ref.index.bin', 'stats-matcher.index.bin', 'stats-ref.index.bin']) {
         required.push(`${prefix}data/${language}/${name}`)

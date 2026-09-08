@@ -6,6 +6,7 @@ import type { Logger } from '../RemoteLogger'
 import type { GameWindow } from './GameWindow'
 
 export class OverlayWindow {
+  private readonly isDevWindow = Boolean(process.env.VITE_DEV_SERVER_URL && process.argv.includes("--dev-window"))
   public isInteractable = false
   public wasUsedRecently = true
   private window?: BrowserWindow
@@ -30,8 +31,9 @@ export class OverlayWindow {
     this.window = new BrowserWindow({
       icon: path.join(__dirname, process.env.STATIC!, 'icon.png'),
       ...OVERLAY_WINDOW_OPTS,
-      width: 800,
-      height: 600,
+      ...(this.isDevWindow ? { frame: true, transparent: false, show: true, alwaysOnTop: false, skipTaskbar: false, backgroundColor: "#161820" } : {}),
+      width: this.isDevWindow ? 1280 : 800,
+      height: this.isDevWindow ? 900 : 600,
       webPreferences: {
         allowRunningInsecureContent: false,
         webviewTag: true,
@@ -39,7 +41,13 @@ export class OverlayWindow {
       }
     })
 
+    if (this.isDevWindow) this.window.webContents.setUserAgent(this.window.webContents.getUserAgent().replace(/Electron\/[^ ]+/, "KrangledDev"));
+
     this.window.setMenu(Menu.buildFromTemplate([
+      ...(this.isDevWindow ? [{ label: 'Development', submenu: [
+        { label: 'Application', click: () => { void this.window!.loadURL(process.env.VITE_DEV_SERVER_URL!) } },
+        { label: 'Tooltip preview', click: () => { void this.window!.loadURL(process.env.VITE_DEV_SERVER_URL! + '?dev-preview=tooltip') } }
+      ] }] : []),
       { role: 'editMenu' },
       { role: 'reload' },
       { role: 'toggleDevTools' }
@@ -67,7 +75,7 @@ export class OverlayWindow {
 
     if (process.env.VITE_DEV_SERVER_URL) {
       this.window.loadURL(url)
-      this.window.webContents.openDevTools({ mode: 'detach', activate: false })
+      if (!this.isDevWindow) this.window.webContents.openDevTools({ mode: "detach", activate: false })
     } else {
       this.window.loadURL(url)
     }
@@ -100,10 +108,11 @@ export class OverlayWindow {
 
   updateOpts (overlayKey: string, windowTitle: string) {
     this.overlayKey = overlayKey
-    this.poeWindow.attach(this.window, windowTitle)
+    if (!this.isDevWindow) this.poeWindow.attach(this.window, windowTitle)
   }
 
   private handleExtraCommands = (event: Electron.Event, input: Electron.Input) => {
+    if (this.isDevWindow) return
     if (input.type !== 'keyDown') return
 
     let { code, control: ctrlKey, shift: shiftKey, alt: altKey } = input
