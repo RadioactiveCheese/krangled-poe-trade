@@ -293,6 +293,21 @@
   },
   {
     "query": [
+      "ITEM::Abyss Thread",
+      "ITEM::Bestiary Thread",
+      "ITEM::Betrayal Thread",
+      "ITEM::Blight Thread",
+      "ITEM::Breach Thread",
+      "ITEM::Expedition Thread",
+      "ITEM::Incursion Thread",
+      "ITEM::Legion Thread",
+      "ITEM::Ritual Thread",
+      "ITEM::Ultimatum Thread"
+    ],
+    "items": []
+  },
+  {
+    "query": [
       "ITEM::Tainted Divine Teardrop",
       "ITEM::Tainted Orb of Fusing",
       "ITEM::Tainted Mythic Orb",
