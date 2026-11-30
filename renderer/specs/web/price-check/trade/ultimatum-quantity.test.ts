@@ -50,7 +50,7 @@ vi.mock('@/web/price-check/trade/pathofexile-trade', async (importOriginal) => {
 })
 
 import TradeListing from '@/web/price-check/trade/TradeListing.vue'
-import { matchesUltimatumQuantity, sacrificeQuantityOf } from '@/web/price-check/trade/pathofexile-trade'
+import { createTradeRequest, matchesUltimatumQuantity, sacrificeQuantityOf } from '@/web/price-check/trade/pathofexile-trade'
 import type { FilterNumeric, ItemFilters } from '@/web/price-check/filters/interfaces'
 
 function filters (quantity: FilterNumeric): ItemFilters {
@@ -106,6 +106,14 @@ describe('Inscribed Ultimatum sacrifice quantity', () => {
     const ids = await listedIds(filters({ value: 4, max: 4, disabled: false }))
     expect(ids).toEqual(['r9', 'r19', 'r29', 'r39', 'r49', 'r59', 'r69', 'r79', 'r89', 'r99'])
     expect(mocks.fetched.flat()).toHaveLength(100)
+  })
+
+  it('groups by seller on the trade site only when the filter is off', () => {
+    // The site would keep a seller's cheaper x1 trial and hide their matching x4 one.
+    const collapse = (disabled: boolean) =>
+      createTradeRequest(filters({ value: 4, max: 4, disabled }), []).query.filters.trade_filters?.filters.collapse
+    expect(collapse(false)).toBeUndefined()
+    expect(collapse(true)).toEqual({ option: 'true' })
   })
 
   it('lists every quantity when the filter is off', async () => {

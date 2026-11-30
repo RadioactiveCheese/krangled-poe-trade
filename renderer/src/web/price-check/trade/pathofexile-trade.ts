@@ -302,6 +302,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
 
   if (
     filters.trade.collapseListings === 'api' &&
+    // The site would keep only a seller's cheapest trial, whatever its quantity.
+    !(filters.ultimatum?.quantity && !filters.ultimatum.quantity.disabled) &&
     (filters.trade.offline || !filters.trade.merchantOnly || filters.trade.collapseMerchant)
   ) {
     propSet(query.filters, 'trade_filters.filters.collapse.option', String(true))
