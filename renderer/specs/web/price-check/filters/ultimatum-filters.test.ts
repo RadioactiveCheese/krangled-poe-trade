@@ -62,5 +62,36 @@ describe('Inscribed Ultimatum filter buttons', () => {
     await nextTick()
     expect(filters.ultimatum?.challenge?.disabled).toBe(false)
     expect(pressed().Survive).toBe('true')
+    expect(block.text()).not.toContain('×')
+  })
+
+  it('shows a quantity range beside a currency sacrifice', () => {
+    const item = writhingJarUltimatum()
+    item.ultimatum = {
+      ...item.ultimatum!,
+      reward: 'DoubleCurrency',
+      rewardText: 'Doubles sacrificed Currency',
+      rewardUnique: undefined,
+      sacrifice: { name: 'Divine Orb', refName: 'Divine Orb', namespace: 'ITEM', icon: '' },
+      sacrificeText: 'Divine Orb x4',
+      sacrificeQuantity: 4
+    }
+    const filters = reactive(createFilters(item, {
+      league: 'Covens',
+      currency: 'chaos',
+      collapseListings: 'api',
+      activateStockFilter: false,
+      exact: true,
+      useEn: true
+    }))
+    const block = shallowMount(FiltersBlock, {
+      props: { filters, item, stats: [], presets: [] },
+      global: { stubs: { FilterBtnLogical: false, FilterBtnNumeric: false } }
+    })
+
+    expect(block.findAll('button').map(button => button.text())).toContain('Divine Orb')
+    const quantity = block.findAll('input').map(input => (input.element as HTMLInputElement).value)
+    expect(block.text()).toContain('×')
+    expect(quantity.slice(-2)).toEqual(['4', '4'])
   })
 })

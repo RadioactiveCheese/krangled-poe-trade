@@ -103,7 +103,7 @@
 import { defineComponent, computed, watch, PropType, inject, shallowReactive, shallowRef } from 'vue'
 import { useI18nNs } from '@/web/i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
-import { requestTradeResultList, requestResults, createTradeRequest, PricingResult, SearchResult } from './pathofexile-trade'
+import { requestTradeResultList, requestResults, createTradeRequest, matchesUltimatumQuantity, PricingResult, SearchResult } from './pathofexile-trade'
 import { makeupViewEnabled } from './trade-tooltip'
 import { getTradeEndpoint } from './common'
 import { AppConfig } from '@/web/Config'
@@ -177,17 +177,18 @@ function useTradeApi () {
       }
       searchResult.value = _searchResult
       collapseMerchant = filters.trade.collapseMerchant
+      const matching = (results: PricingResult[]) => results.filter(result => matchesUltimatumQuantity(result, filters))
 
       // first two req are parallel, then sequential on demand
       {
         const r1 = (_searchResult.result.length > 0)
           ? requestResults(_searchResult.id, _searchResult.result.slice(0, 10), { accountName: AppConfig().accountName })
-              .then(results => { _fetchResults.push(...results) })
+              .then(results => { _fetchResults.push(...matching(results)) })
           : Promise.resolve()
         const r2 = (_searchResult.result.length > 10)
           ? requestResults(_searchResult.id, _searchResult.result.slice(10, 20), { accountName: AppConfig().accountName })
               .then(results => r1
-                .then(() => { _fetchResults.push(...results) }))
+                .then(() => { _fetchResults.push(...matching(results)) }))
           : Promise.resolve()
         await Promise.all([r1, r2])
       }
@@ -204,7 +205,7 @@ function useTradeApi () {
           fetched < API_FETCH_LIMIT
         ) {
           await requestResults(_searchResult.id, _searchResult.result.slice(fetched, fetched + 10), { accountName: AppConfig().accountName })
-            .then(results => { _fetchResults.push(...results) })
+            .then(results => { _fetchResults.push(...matching(results)) })
           fetched += 10
           return fetchMore()
         }

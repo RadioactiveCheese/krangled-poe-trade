@@ -199,3 +199,17 @@ test('parses localized Inscribed Ultimatums', async () => {
     await Data.init('en')
   }
 })
+
+test('filters Inscribed Ultimatums by sacrifice quantity in the app, starting at the item quantity', () => {
+  // The reported item: the trade site has no quantity filter, so the query stays the same.
+  const item = parse(ultimatum({ challenge: 'Protect the Altar', areaLevel: 83, sacrifice: 'Divine Orb x4', reward: 'Doubles sacrificed Currency' }))
+  const filters = createFilters(item, OPTIONS)
+  assert.deepEqual(filters.ultimatum.quantity, { value: 4, max: 4, disabled: false })
+  assert.equal(filters.ultimatum.sacrifice.text, 'Divine Orb')
+  assert.deepEqual(createTradeRequest(filters, []).query.filters.ultimatum_filters.filters,
+    { ultimatum_reward: { option: 'DoubleCurrency' }, ultimatum_input: { option: 'Divine Orb' } })
+
+  for (const { text } of [CASES[0], CASES[3]]) {
+    assert.equal(createFilters(parse(text), OPTIONS).ultimatum.quantity, undefined)
+  }
+})

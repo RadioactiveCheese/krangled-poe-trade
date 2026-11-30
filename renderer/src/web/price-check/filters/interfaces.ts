@@ -107,6 +107,8 @@ export interface ItemFilters {
     challenge?: { value: UltimatumChallenge, text: string, disabled: boolean }
     reward?: { value: UltimatumReward, text: string, uniqueTrade?: string, disabled: boolean }
     sacrifice?: { nameTrade: string, text: string, disabled: boolean }
+    // Filtered in the app: the trade site has no sacrifice quantity filter.
+    quantity?: FilterNumeric
   }
   chartShape?: {
     value: string

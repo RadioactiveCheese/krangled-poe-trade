@@ -131,7 +131,8 @@ export function createFilters (
       }
     }
     if (item.ultimatum) {
-      const { challenge, challengeText, reward, rewardText, rewardUnique, sacrifice, sacrificeText } = item.ultimatum
+      const { challenge, challengeText, reward, rewardText, rewardUnique, sacrifice, sacrificeText, sacrificeQuantity } = item.ultimatum
+      const doubles = reward === 'DoubleCurrency' || reward === 'DoubleDivCards'
       filters.ultimatum = {
         challenge: challenge && { value: challenge, text: challengeText, disabled: true },
         reward: reward && {
@@ -140,7 +141,12 @@ export function createFilters (
           uniqueTrade: rewardUnique && t(opts, rewardUnique),
           disabled: false
         },
-        sacrifice: sacrifice && { nameTrade: t(opts, sacrifice), text: sacrificeText, disabled: false }
+        sacrifice: sacrifice && {
+          nameTrade: t(opts, sacrifice),
+          text: doubles ? sacrificeText.replace(/ x\d+$/, '') : sacrificeText,
+          disabled: false
+        },
+        quantity: doubles ? { value: sacrificeQuantity, max: sacrificeQuantity, disabled: false } : undefined
       }
     }
     return filters

@@ -171,6 +171,50 @@ test('parses and filters a complete Mercenary Warrant with strict validation', a
     assert.ok(driftSkill)
     assert.equal(driftSkill.tag, 'mercenary-utility')
 
+    // The reported 3.30 Chaplain of the Well warrant, exactly as copied.
+    const chaplain = parseClipboard(CHAPLAIN_OF_THE_WELL)
+    assert.equal(chaplain.isOk(), true, chaplain.isErr() ? chaplain.error : '')
+    assert.equal(chaplain.value.mercenaryBuild.refName, 'Chaplain of the Well')
+    assert.equal(chaplain.value.mercenaryBuildVariant.mercenaryTradeId, 'AbyssalTemplar')
+    assert.equal(chaplain.value.itemLevel, 83)
+    assert.deepEqual(chaplain.value.unknownModifiers, [])
+    assert.deepEqual(
+      chaplain.value.mercenarySkills.map(group => group.map(stat => stat.stat.ref)),
+      [
+        ['Abyssal Spray', 'Greater Multiple Projectiles', 'Faster Projectiles', 'Greater Physical as Extra Chaos', 'Pierce'],
+        ['Abyssal Spray Detonation', 'Critical Chance', 'Increased Area of Effect'],
+        ['Power of the Depths'],
+        ['Vaal Smite', 'Generosity', 'Greater Cooldown Recovery', 'Faster Attacks', 'Greater Area of Effect'],
+        ['Abyssal Cry', 'Greater Area of Effect', 'Cooldown Recovery'],
+        ['Envy']
+      ]
+    )
+    const chaplainFilters = createMercenaryFilters(chaplain.value)
+    const skillTag = ref => chaplainFilters.map(filter => filter.group ? filter.meta : filter)
+      .find(filter => filter.statRef === ref)
+    assert.deepEqual(
+      ['Abyssal Spray', 'Abyssal Spray Detonation', 'Power of the Depths', 'Vaal Smite', 'Abyssal Cry', 'Envy']
+        .map(ref => [ref, skillTag(ref).tag, skillTag(ref).tradeId]),
+      [
+        ['Abyssal Spray', 'mercenary-primary', ['mercenary.skill_50122']],
+        ['Abyssal Spray Detonation', 'mercenary-primary', ['mercenary.skill_41822']],
+        ['Power of the Depths', 'mercenary-primary', ['mercenary.skill_54593']],
+        ['Vaal Smite', 'mercenary-secondary', ['mercenary.skill_40606']],
+        ['Abyssal Cry', 'mercenary-utility', ['mercenary.skill_14992']],
+        ['Envy', 'mercenary-utility', ['mercenary.skill_17515']]
+      ]
+    )
+
+    // The trade site has two Herald of Ash skills with one name: skill_44334 on Eruptor
+    // and Flaming Charlatan warrants, skill_31201 on Chaplain of the Well warrants.
+    const herald = parseClipboard(warrantText({
+      details: ['Build: Chaplain of the Well', 'Mercenary Level: 83'],
+      skills: [['Abyssal Spray'], ['Herald of Ash']]
+    }))
+    assert.equal(herald.isOk(), true)
+    assert.deepEqual(herald.value.mercenarySkills[1][0].stat.trade.ids.pseudo,
+      ['mercenary.skill_44334', 'mercenary.skill_31201'])
+
     for (const invalid of [
       warrantText({ details: ['Build: Earthshaker', 'Mercenary Level: 101'], skills: [['Vaal Ground Slam']] }),
       warrantText({ details: ['Build: Earthshaker', 'Mercenary Level 83'], skills: [['Vaal Ground Slam']] }),
@@ -221,3 +265,39 @@ function mercenaryStatIds (stats) {
     .flatMap(entry => entry.trade?.ids?.pseudo ?? [])
     .filter(id => id.startsWith('mercenary.')))
 }
+
+const CHAPLAIN_OF_THE_WELL = `Item Class: Map Fragments
+Rarity: Normal
+Mercenary Warrant
+--------
+Cato, Champion of Kulemak
+--------
+Build: Chaplain of the Well
+Mercenary Level: 83
+--------
+Abyssal Spray
+Greater Multiple Projectiles (Tier: 3)
+Faster Projectiles (Tier: 2)
+Greater Physical as Extra Chaos (Tier: 3)
+Pierce (Tier: 2)
+--------
+Abyssal Spray Detonation
+Critical Chance (Tier: 2)
+Increased Area of Effect (Tier: 2)
+--------
+Power of the Depths
+--------
+Vaal Smite
+Generosity (Tier: 2)
+Greater Cooldown Recovery (Tier: 3)
+Faster Attacks (Tier: 2)
+Greater Area of Effect (Tier: 3)
+--------
+Abyssal Cry
+Greater Area of Effect (Tier: 3)
+Cooldown Recovery (Tier: 2)
+--------
+Envy
+--------
+Right click this item to view Mercenary details.
+Open a portal to the Proving Grounds by using this item in a personal Map Device. This previously fought Mercenary will reappear in the area for a rematch. While viewing your Atlas, Right-click this item to pinpoint its location.`

@@ -264,6 +264,7 @@ export interface PricingResult {
   quality?: string
   level?: string
   mercenarySkills?: MercenarySkill[]
+  sacrificeQuantity?: number
   relativeDate: string
   priceAmount: number
   priceCurrency: string
@@ -901,6 +902,7 @@ function toPricingResult (result: FetchResult, opts: { accountName: string }): P
     quality: findPropertyValue(result.item, 6),
     level: findPropertyValue(result.item, 5),
     mercenarySkills: result.item.mercenarySkills,
+    sacrificeQuantity: sacrificeQuantityOf(result.item),
     relativeDate: DateTime.fromISO(result.listing.indexed).toRelative({ style: 'short' }) ?? '',
     priceAmount: result.listing.price?.amount ?? 0,
     priceCurrency: result.listing.price?.currency ?? 'no price',
@@ -916,6 +918,21 @@ function toPricingResult (result: FetchResult, opts: { accountName: string }): P
         : 'offline',
     displayItem
   }
+}
+
+// Inscribed Ultimatum "Requires Sacrifice: {0} {1}" (property type 51): {1} is "x4".
+export function sacrificeQuantityOf (item: FetchItem): number | undefined {
+  const property = item.properties?.find(prop => prop.type === 51)
+  if (!property) return undefined
+  const quantity = /\d+/.exec(String(property.values?.[1]?.[0] ?? ''))
+  return quantity ? Number(quantity[0]) : 1
+}
+
+export function matchesUltimatumQuantity (result: PricingResult, filters: ItemFilters): boolean {
+  const range = filters.ultimatum?.quantity
+  if (!range || range.disabled) return true
+  const quantity = result.sacrificeQuantity ?? 1
+  return quantity >= range.value && (range.max == null || quantity <= range.max)
 }
 
 function getMinMax (roll: StatFilter['roll'], divisor: number) {

@@ -16,6 +16,8 @@
           :filter="filters.ultimatum.challenge" :text="filters.ultimatum.challenge.text" />
         <filter-btn-logical v-if="filters.ultimatum.sacrifice" raw
           :filter="filters.ultimatum.sacrifice" :text="filters.ultimatum.sacrifice.text" />
+        <filter-btn-numeric v-if="filters.ultimatum.quantity"
+          :filter="filters.ultimatum.quantity" name="×" />
         <filter-btn-logical v-if="filters.ultimatum.reward" raw
           :filter="filters.ultimatum.reward" :text="filters.ultimatum.reward.text" />
       </template>
