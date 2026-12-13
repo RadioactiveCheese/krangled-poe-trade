@@ -1,7 +1,8 @@
+import type { UltimatumChallenge, UltimatumReward } from '@/parser/ParsedItem'
 import type { ItemInfluence, ItemCategory } from '@/parser'
 import type { StatCalculated } from '@/parser/modifiers'
-import type { ParsedItem } from '@/parser/ParsedItem'
 import type { Stat } from '@/assets/data'
+import { ModifierType, ModifierMechanic } from '@/parser/modifiers'
 
 export interface FilterPreset {
   id: string
@@ -47,6 +48,8 @@ export interface ItemFilters {
   whiteSockets?: FilterNumeric
   corrupted?: {
     value: boolean
+    // Unset leaves twice-corrupted items in the results.
+    twice?: boolean
     exact?: boolean
   }
   fractured?: {
@@ -62,6 +65,9 @@ export interface ItemFilters {
   split?: {
     disabled: boolean
     hidden: boolean
+  }
+  notCatalysed?: {
+    disabled: boolean
   }
   foil?: {
     disabled: boolean
@@ -80,7 +86,7 @@ export interface ItemFilters {
   gemLevel?: FilterNumeric
   mapTier?: FilterNumeric
   mapBlighted?: {
-    value: NonNullable<ParsedItem['mapBlighted']>
+    value: 'Blighted' | 'Blight-ravaged' | false
   }
   mapCompletionReward?: {
     name: string
@@ -97,18 +103,24 @@ export interface ItemFilters {
     disabled: boolean
   }
   areaLevel?: FilterNumeric
+  ultimatum?: {
+    challenge?: { value: UltimatumChallenge, text: string, disabled: boolean }
+    reward?: { value: UltimatumReward, text: string, uniqueTrade?: string, disabled: boolean }
+    sacrifice?: { nameTrade: string, text: string, disabled: boolean }
+    // Filtered in the app: the trade site has no sacrifice quantity filter.
+    quantity?: FilterNumeric
+  }
   chartShape?: {
     value: string
     name: string
     disabled: boolean
   }
-  sentinelCharge?: FilterNumeric
   trade: {
     offline: boolean
     onlineInLeague: boolean
     merchantOnly: boolean
-    listed: string | undefined
-    currency: string | undefined
+    listed: string | null
+    currency: string | null
     league: string
     collapseListings: 'api' | 'app'
     collapseMerchant: boolean
@@ -126,10 +138,15 @@ export type FilterOrGroup =
   | FilterGroup
 
 export interface FilterGroup {
-  group: 'not' | 'mercenary'
+  group: 'not' | 'one' | 'mercenary'
   expanded: boolean // NOTE: mutable in UI
   meta: StatFilter
   stats: StatFilter[]
+}
+
+export function isFilterEnabled (filter: FilterOrGroup): boolean {
+  if (!filter.group) return !filter.disabled
+  return !filter.meta.disabled && (filter.group !== 'one' || filter.stats.some(stat => !stat.disabled))
 }
 
 export interface StatFilter {
@@ -139,7 +156,8 @@ export interface StatFilter {
   text: string
   tag: FilterTag
   oils?: string[]
-  mercenary?: { icon?: string, tier?: number, supportFamilies?: Stat[][] }
+  mercenary?: { icon?: string, tier?: number, maxTier?: boolean, supportFamilies?: Stat[][] }
+  reminderText?: string
   sources: StatCalculated['sources']
   not?: true
   roll?: {
@@ -162,6 +180,7 @@ export interface StatFilter {
 
 const _INTERNAL_TRADE_IDS = [
   'item.not_group',
+  'item.count_one_group',
   'item.base_percentile',
   'item.memory_strands',
   'item.armour',
@@ -177,6 +196,7 @@ const _INTERNAL_TRADE_IDS = [
   'item.has_empty_modifier',
   'item.mercenary_6link',
   'item.map_item_quantity',
+  'item.map_atlas_drops',
   'item.map_item_rarity',
   'item.map_pack_size',
   'item.chart_sulphur',
@@ -204,36 +224,24 @@ export enum ItemHasEmptyModifier {
   Suffix = 2
 }
 
-export enum FilterTag {
-  Pseudo = 'pseudo',
-  Explicit = 'explicit',
-  Implicit = 'implicit',
-  Crafted = 'crafted',
-  Enchant = 'enchant',
-  Scourge = 'scourge',
-  Fractured = 'fractured',
-  Corrupted = 'corrupted',
-  Synthesised = 'synthesised',
-  Foulborn = 'foulborn',
-  Vestigial = 'vestigial',
-  Eldritch = 'eldritch',
+enum FilterTagExtra {
   Variant = 'variant',
   Property = 'property',
-  Shaper = 'explicit-shaper',
-  Elder = 'explicit-elder',
-  Crusader = 'explicit-crusader',
-  Hunter = 'explicit-hunter',
-  Redeemer = 'explicit-redeemer',
-  Warlord = 'explicit-warlord',
-  Delve = 'explicit-delve',
-  Unveiled = 'explicit-veiled',
-  Incursion = 'explicit-incursion',
-  Infamous = 'explicit-infamous',
-  Essence = 'explicit-essence',
   Brick = 'brick',
   MercenaryPrimary = 'mercenary-primary',
   MercenarySecondary = 'mercenary-secondary',
   MercenaryUtility = 'mercenary-utility',
   MercenarySupport = 'mercenary-support',
   FilterGroup = 'filter-group'
+}
+
+export type FilterTag =
+  | ModifierType
+  | ModifierMechanic
+  | FilterTagExtra
+
+export const FilterTag = {
+  ...ModifierType,
+  ...ModifierMechanic,
+  ...FilterTagExtra
 }

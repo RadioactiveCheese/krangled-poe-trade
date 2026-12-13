@@ -10,6 +10,10 @@ on:
     paths-ignore:
       - 'docs/**'
       - README.md
+  # The upstream sync job starts this for its baseline branch. Pushes made with
+  # GITHUB_TOKEN don't trigger workflows, so its PR would otherwise never get
+  # the checks main requires.
+  workflow_dispatch:
 
 # A newer push to the same branch makes the in-flight run obsolete.
 concurrency:
@@ -46,6 +50,14 @@ jobs:
         working-directory: ./poe2/renderer
       - run: npm run build
         working-directory: ./poe2/renderer
+
+  automation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # Validates the upstream ledger and the sync workflow's classification,
+      # using the runner's system Python like the sync workflow does.
+      - run: python3 -m unittest discover -s .github/scripts -v
 
   main:
     runs-on: ubuntu-latest

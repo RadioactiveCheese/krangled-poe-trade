@@ -5,6 +5,10 @@ import type { BaseType } from '@/assets/data'
 import { ItemCategory } from './meta'
 import type { ChartShape } from './chart'
 
+// Option ids of the trade site's ultimatum_filters (/api/trade/data/filters).
+export type UltimatumChallenge = 'Exterminate' | 'Survival' | 'Defense' | 'Conquer'
+export type UltimatumReward = 'DoubleCurrency' | 'DoubleDivCards' | 'MirrorRare' | 'ExchangeUnique'
+
 export enum ItemRarity {
   Normal = 'Normal',
   Magic = 'Magic',
@@ -23,6 +27,7 @@ export enum ItemInfluence {
 
 export interface ParsedItem {
   rarity?: ItemRarity
+  visceraName?: string
   itemLevel?: number
 
   armourAR?: number
@@ -39,16 +44,26 @@ export interface ParsedItem {
   mapArea?: BaseType
   areaLevel?: number
   areaItemQuantity?: number
+  areaAtlasDrops?: number
   areaItemRarity?: number
   areaPackSize?: number
-  mapBlighted?: 'Blighted' | 'Blight-ravaged'
   mapCompletionReward?: BaseType
   mapTier?: number
   mapMoreMaps?: number
-  mapMoreScarabs?: number
+  mapMoreThreads?: number
   mapMoreCurrency?: number
   mapMoreDivCards?: number
   logbookAreaMods?: ParsedModifier[][]
+  ultimatum?: {
+    challenge?: UltimatumChallenge
+    challengeText: string
+    reward?: UltimatumReward
+    rewardText: string
+    sacrifice?: BaseType
+    sacrificeText: string
+    sacrificeQuantity: number
+    rewardUnique?: BaseType
+  }
   chart?: {
     areaName: string
     areaId?: string
@@ -73,7 +88,7 @@ export interface ParsedItem {
   }
   stackSize?: { value: number, max: number }
   isUnidentified: boolean
-  isCorrupted: boolean
+  isCorrupted?: { twice?: boolean }
   isUnmodifiable?: boolean
   isMirrored?: boolean
   isSplit?: boolean
@@ -85,6 +100,7 @@ export interface ParsedItem {
   isFoil?: boolean
   isFoulborn?: boolean
   isVestigial?: boolean
+  dustEquivalent?: number
   statsByType: StatCalculated[]
   newMods: ParsedModifier[]
   unknownModifiers: Array<{
@@ -103,6 +119,7 @@ export interface ParsedItem {
   }
   category?: ItemCategory
   info: BaseType
+  uniqueBase?: BaseType
   rawText: string
 }
 
@@ -118,7 +135,6 @@ export function createVirtualItem (
   return {
     ...props,
     isUnidentified: props.isUnidentified ?? false,
-    isCorrupted: props.isCorrupted ?? false,
     newMods: props.newMods ?? [],
     statsByType: props.statsByType ?? [],
     unknownModifiers: props.unknownModifiers ?? [],

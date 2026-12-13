@@ -53,7 +53,6 @@ function item (
       ...info
     },
     isUnidentified: false,
-    isCorrupted: false,
     influences: [],
     statsByType: [],
     newMods: [],
@@ -250,6 +249,7 @@ describe('PoEDB base modifier pages', () => {
       ItemCategory.Sentinel,
       ItemCategory.SanctumRelic,
       ItemCategory.Graft,
+      ItemCategory.Viscera,
       ItemCategory.Chart,
       ItemCategory.MercenaryWarrant
     ])

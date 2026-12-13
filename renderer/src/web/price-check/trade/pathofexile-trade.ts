@@ -1,5 +1,5 @@
 import { ItemInfluence, ItemCategory } from '@/parser'
-import { ItemFilters, StatFilter, FilterOrGroup, FilterTag, INTERNAL_TRADE_IDS, InternalTradeId } from '../filters/interfaces'
+import { ItemFilters, StatFilter, FilterOrGroup, FilterTag, INTERNAL_TRADE_IDS, InternalTradeId, isFilterEnabled } from '../filters/interfaces'
 import { setProperty as propSet } from 'dot-prop'
 import { DateTime } from 'luxon'
 import { Host } from '@/web/background/IPC'
@@ -52,10 +52,13 @@ export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Trinket, 'accessory.trinket'],
   [ItemCategory.SanctumRelic, 'sanctum.relic'],
   [ItemCategory.Tincture, 'tincture'],
-  [ItemCategory.Charm, 'azmeri.charm'],
+  // ItemCategory.Charm is intentionally unmapped: the PoE1 trade API has no charm
+  // category (checked against /api/trade/data/filters on 2026-10-03), so charm
+  // searches send no category filter.
   [ItemCategory.Idol, 'idol'],
   [ItemCategory.Chart, 'chart'],
-  [ItemCategory.Graft, 'graft']
+  [ItemCategory.Graft, 'graft'],
+  [ItemCategory.Viscera, 'viscera']
 ])
 
 const TOTAL_MODS_TEXT = {
@@ -132,6 +135,7 @@ interface TradeRequest {
           quality?: FilterRange
           gem_level?: FilterRange
           corrupted?: FilterBoolean
+          twice_corrupted?: FilterBoolean
           fractured_item?: FilterBoolean
           gem_imbued?: FilterBoolean
           mirrored?: FilterBoolean
@@ -139,7 +143,7 @@ interface TradeRequest {
           identified?: FilterBoolean
           stack_size?: FilterRange
           memory_level?: FilterRange
-          foulborn_item?: FilterBoolean
+          mutated?: FilterBoolean // shown as "Foulborn" on the trade site
           vestigial?: FilterBoolean
         }
       }
@@ -166,6 +170,7 @@ interface TradeRequest {
         filters: {
           map_tier?: FilterRange
           map_iiq?: FilterRange
+          map_bonus?: FilterRange
           map_iir?: FilterRange
           map_packsize?: FilterRange
           chart_shape?: { option?: string }
@@ -175,6 +180,14 @@ interface TradeRequest {
           map_uberblighted?: FilterBoolean
           area_level?: FilterRange
           map_completion_reward?: { option?: 'any' | string }
+        }
+      }
+      ultimatum_filters?: {
+        filters: {
+          ultimatum_challenge?: { option?: string }
+          ultimatum_reward?: { option?: string }
+          ultimatum_input?: { option?: string }
+          ultimatum_output?: { option?: string }
         }
       }
       heist_filters?: {
@@ -190,11 +203,6 @@ interface TradeRequest {
           heist_lockpicking?: FilterRange
           heist_perception?: FilterRange
           heist_trap_disarmament?: FilterRange
-        }
-      }
-      sentinel_filters?: {
-        filters: {
-          sentinel_durability?: FilterRange
         }
       }
       trade_filters?: {
@@ -256,6 +264,7 @@ export interface PricingResult {
   quality?: string
   level?: string
   mercenarySkills?: MercenarySkill[]
+  sacrificeQuantity?: number
   relativeDate: string
   priceAmount: number
   priceCurrency: string
@@ -293,6 +302,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
 
   if (
     filters.trade.collapseListings === 'api' &&
+    // The site would keep only a seller's cheapest trial, whatever its quantity.
+    !(filters.ultimatum?.quantity && !filters.ultimatum.quantity.disabled) &&
     (filters.trade.offline || !filters.trade.merchantOnly || filters.trade.collapseMerchant)
   ) {
     propSet(query.filters, 'trade_filters.filters.collapse.option', String(true))
@@ -343,6 +354,9 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   if (filters.corrupted?.value === false || filters.corrupted?.exact) {
     propSet(query.filters, 'misc_filters.filters.corrupted.option', String(filters.corrupted.value))
   }
+  if (filters.corrupted?.value === true && filters.corrupted.twice === false) {
+    propSet(query.filters, 'misc_filters.filters.twice_corrupted.option', String(filters.corrupted.twice))
+  }
   if (filters.fractured?.value === false) {
     propSet(query.filters, 'misc_filters.filters.fractured_item.option', String(false))
   }
@@ -353,13 +367,16 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
     propSet(query.filters, 'misc_filters.filters.split.option', String(false))
   }
   if (filters.foulborn?.value === false) {
-    propSet(query.filters, 'misc_filters.filters.foulborn_item.option', String(false))
+    propSet(query.filters, 'misc_filters.filters.mutated.option', String(false))
   }
   if (filters.vestigial) {
     propSet(query.filters, 'misc_filters.filters.vestigial.option', String(filters.vestigial.value))
   }
   if (filters.mirrored?.disabled) {
     propSet(query.filters, 'misc_filters.filters.mirrored.option', String(false))
+  }
+  if (filters.notCatalysed && !filters.notCatalysed.disabled) {
+    propSet(query.filters, 'misc_filters.filters.quality.max', 0)
   }
 
   if (filters.gemLevel && !filters.gemLevel.disabled) {
@@ -399,6 +416,9 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
       propSet(query.filters, 'map_filters.filters.map_blighted.option', String(true))
     } else if (filters.mapBlighted.value === 'Blight-ravaged') {
       propSet(query.filters, 'map_filters.filters.map_uberblighted.option', String(true))
+    } else if (filters.mapBlighted.value === false) {
+      propSet(query.filters, 'map_filters.filters.map_blighted.option', String(false))
+      propSet(query.filters, 'map_filters.filters.map_uberblighted.option', String(false))
     }
   }
 
@@ -417,13 +437,25 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
     }
   }
 
+  if (filters.ultimatum) {
+    const { challenge, reward, sacrifice } = filters.ultimatum
+    if (challenge && !challenge.disabled) {
+      propSet(query.filters, 'ultimatum_filters.filters.ultimatum_challenge.option', challenge.value)
+    }
+    if (reward && !reward.disabled) {
+      propSet(query.filters, 'ultimatum_filters.filters.ultimatum_reward.option', reward.value)
+    }
+    if (sacrifice && !sacrifice.disabled) {
+      propSet(query.filters, 'ultimatum_filters.filters.ultimatum_input.option', sacrifice.nameTrade)
+    }
+    if (reward?.uniqueTrade && !reward.disabled) {
+      propSet(query.filters, 'ultimatum_filters.filters.ultimatum_output.option', reward.uniqueTrade)
+    }
+  }
+
   const { chartShape } = filters
   if (chartShape && !chartShape.disabled) {
     propSet(query.filters, 'map_filters.filters.chart_shape.option', chartShape.value)
-  }
-
-  if (filters.sentinelCharge && !filters.sentinelCharge.disabled) {
-    propSet(query.filters, 'sentinel_filters.filters.sentinel_durability.min', filters.sentinelCharge.value)
   }
 
   for (const stat of stats) {
@@ -512,6 +544,10 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
       case 'item.map_item_quantity':
         propSet(query.filters, 'map_filters.filters.map_iiq.min', typeof input.min === 'number' ? input.min : undefined)
         propSet(query.filters, 'map_filters.filters.map_iiq.max', typeof input.max === 'number' ? input.max : undefined)
+        break
+      case 'item.map_atlas_drops':
+        propSet(query.filters, 'map_filters.filters.map_bonus.min', typeof input.min === 'number' ? input.min : undefined)
+        propSet(query.filters, 'map_filters.filters.map_bonus.max', typeof input.max === 'number' ? input.max : undefined)
         break
       case 'item.map_item_rarity':
         propSet(query.filters, 'map_filters.filters.map_iir.min', typeof input.min === 'number' ? input.min : undefined)
@@ -625,6 +661,13 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
         disabled: group.meta.disabled,
         filters: group.stats.flatMap(stat => everyTradeIdToQuery(stat))
       })
+    } else if (group.group === 'one') {
+      query.stats.push({
+        type: 'count',
+        value: { min: 1 },
+        disabled: !isFilterEnabled(group),
+        filters: group.stats.flatMap(stat => everyTradeIdToQuery(stat))
+      })
     } else if (group.group === 'mercenary') {
       const { meta: skill, stats } = group
 
@@ -662,7 +705,12 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
               notStat.statRef === family[0].ref
             ))
           let tier3Count = (typeof stat.roll?.min === 'number') ? Math.min(Math.max(stat.roll.min, 0), 5) : 0
-          if (forceEnabled) {
+          const guaranteedMaximumSupports =
+            enabledRequiredGems.filter(stat => stat.mercenary?.maxTier).length +
+            (enabledOptionalGems.length >= 2
+              ? Math.max(0, enabledOptionalGems.filter(stat => stat.mercenary?.maxTier).length - 1)
+              : 0)
+          if (forceEnabled || guaranteedMaximumSupports >= tier3Count) {
             tier3Count = 0
           }
 
@@ -856,6 +904,7 @@ function toPricingResult (result: FetchResult, opts: { accountName: string }): P
     quality: findPropertyValue(result.item, 6),
     level: findPropertyValue(result.item, 5),
     mercenarySkills: result.item.mercenarySkills,
+    sacrificeQuantity: sacrificeQuantityOf(result.item),
     relativeDate: DateTime.fromISO(result.listing.indexed).toRelative({ style: 'short' }) ?? '',
     priceAmount: result.listing.price?.amount ?? 0,
     priceCurrency: result.listing.price?.currency ?? 'no price',
@@ -871,6 +920,21 @@ function toPricingResult (result: FetchResult, opts: { accountName: string }): P
         : 'offline',
     displayItem
   }
+}
+
+// Inscribed Ultimatum "Requires Sacrifice: {0} {1}" (property type 51): {1} is "x4".
+export function sacrificeQuantityOf (item: FetchItem): number | undefined {
+  const property = item.properties?.find(prop => prop.type === 51)
+  if (!property) return undefined
+  const quantity = /\d+/.exec(String(property.values?.[1]?.[0] ?? ''))
+  return quantity ? Number(quantity[0]) : 1
+}
+
+export function matchesUltimatumQuantity (result: PricingResult, filters: ItemFilters): boolean {
+  const range = filters.ultimatum?.quantity
+  if (!range || range.disabled) return true
+  const quantity = result.sacrificeQuantity ?? 1
+  return quantity >= range.value && (range.max == null || quantity <= range.max)
 }
 
 function getMinMax (roll: StatFilter['roll'], divisor: number) {

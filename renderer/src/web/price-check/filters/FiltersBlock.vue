@@ -11,12 +11,18 @@
         :filter="{ disabled: false }" :text="t('item.map_foil_reward', [filters.mapCompletionReward.name])" />
       <filter-btn-numeric v-if="filters.areaLevel"
         :filter="filters.areaLevel" :name="t('item.area_level')" />
+      <template v-if="filters.ultimatum">
+        <filter-btn-logical v-if="filters.ultimatum.challenge" raw
+          :filter="filters.ultimatum.challenge" :text="filters.ultimatum.challenge.text" />
+        <filter-btn-logical v-if="filters.ultimatum.sacrifice" raw
+          :filter="filters.ultimatum.sacrifice" :text="filters.ultimatum.sacrifice.text" />
+        <filter-btn-numeric v-if="filters.ultimatum.quantity"
+          :filter="filters.ultimatum.quantity" name="×" />
+        <filter-btn-logical v-if="filters.ultimatum.reward" raw
+          :filter="filters.ultimatum.reward" :text="filters.ultimatum.reward.text" />
+      </template>
       <filter-btn-logical v-if="filters.chartShape" raw
         :filter="filters.chartShape" :text="t('item.chart_shape', [filters.chartShape.name])" />
-      <filter-btn-numeric v-if="filters.sentinelCharge"
-        :filter="filters.sentinelCharge" :name="t('item.sentinel_charge')" />
-      <filter-btn-logical v-if="filters.mapBlighted" readonly
-        :filter="{ disabled: false }" :text="filters.mapBlighted.value" />
       <filter-btn-logical v-if="filters.discriminator?.value && !filters.mercenaryBuild" readonly
         :filter="{ disabled: false }" :text="filters.discriminator.value" />
       <template v-if="filters.mercenaryBuild">
@@ -41,6 +47,8 @@
         :filter="filters.gemLevel" :name="t('item.gem_level')" />
       <filter-btn-numeric v-if="filters.quality"
         :filter="filters.quality" :name="t('item.quality')" />
+      <filter-btn-logical v-if="filters.notCatalysed"
+        :filter="filters.notCatalysed" :text="t('item.not_catalysed')" />
       <template v-if="filters.influences">
         <filter-btn-logical v-for="influence of filters.influences" :key="influence.value"
           :filter="influence" :text="influence.value" :img="`/images/influence-${influence.value}.png`" />
@@ -116,7 +124,7 @@ import FilterGroup from './FilterGroup.vue'
 import FilterBtnNumeric from './FilterBtnNumeric.vue'
 import FilterBtnLogical from './FilterBtnLogical.vue'
 import UnknownModifier from './UnknownModifier.vue'
-import { ItemFilters, FilterOrGroup } from './interfaces'
+import { ItemFilters, FilterOrGroup, isFilterEnabled } from './interfaces'
 import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 
 export default defineComponent({
@@ -197,12 +205,7 @@ export default defineComponent({
       toggleMercenaryInfamous,
       toggleMercenaryBuild,
       totalSelectedMods: computed(() => {
-        return props.stats.filter(stat => {
-          if (stat.group) {
-            return !stat.meta.disabled
-          }
-          return !stat.disabled
-        }).length
+        return props.stats.filter(isFilterEnabled).length
       }),
       filteredStats: computed(() => {
         const show = showHidden.value

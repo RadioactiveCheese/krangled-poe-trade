@@ -38,6 +38,7 @@
   "Phantasmal": "몽환적인",
 
   "item": {
+    "count_one_group": "다음 중 하나",
     "prop_quality": "{0}% 퀄리티",
     "base_percentile": "기본 백분위수: {0}%",
     "armour": "방어도: {0}",
@@ -51,6 +52,7 @@
     "crit": "치명타 확률: {0}%",
     "aps": "초당 공격 횟수: {0}",
     "map_item_quantity": "아이템 수량: {0}%",
+    "map_atlas_drops": "아틀라스 획득물: {0}%",
     "map_item_rarity": "아이템 희귀도: {0}%",
     "map_pack_size": "몬스터 무리 규모: {0}%",
     "has_empty_modifier": "비었거나 작업대 모드 1",
@@ -77,7 +79,6 @@
     "quality": "퀄리티: {0}",
     "memory_strands": "기억 가닥: {0}",
     "gem_level": "젬 레벨: {0}",
-    "sentinel_charge": "Charge: {0}",
     "find_in_stash": "보관함에서 찾기",
     "parse_error": "분석 중 오류 발생",
     "parse_error_help": "버그일 수도 있습니다. GitHub에 버그 신고해주세요.",
@@ -89,6 +90,7 @@
     "open_mods_on_poedb": "PoEDB에서 속성 보기",
     "info": "아이템 정보",
     "corrupted": "타락",
+    "twice_corrupted": "두 번 타락",
     "not_corrupted": "타락되지 않은",
     "mod_tier": "티어: {0}",
     "mod_rank": "등급: {0}",
@@ -146,20 +148,32 @@
     "accessory_trinket": "도둑 장신구",
     "sanctum_relic": "성역 유물",
     "tincture": "팅크",
-    "azmeri_charm": "부적"
+    "viscera": "내장"
+  },
+  "modifier_hint": {
+    "volatile": "불안정한 바알 오브 효과일 수 있습니다. 클립보드 텍스트만으로 범위 밖 수치의 원인을 확인할 수 없습니다.",
+    "reflecting": "반사 안개 효과일 수 있습니다. 클립보드 텍스트만으로 범위 밖 수치의 원인을 확인할 수 없습니다."
   },
   "filters": {
+    "hide_unique_base_implicit": "고유 아이템의 기본 유형 속성",
+    "hide_variable_by_base_percentile_only": "기본 백분위에 따라서만 변하는 방어력",
+    "hide_redundant": "방어 필터에 이미 기본 백분위가 반영됨",
+    "hide_enchant_meta_stat": "퀄리티 효과가 아이템 속성에 반영됨",
     "selected_some": "{1} 중 {0}개 선택",
     "selected_none": "스탯 미선택",
     "hidden_toggle": "숨겨진",
     "collapse": "접기",
     "mods_toggle": "모드",
+    "option_empty_affix": "빈 속성 부여",
+    "option_empty_prefix": "빈 접두어",
+    "option_empty_suffix": "빈 접미어",
     "empty": "No relevant stats were found",
     "tier": "티어 {0}",
     "preset_pseudo": "Pseudo",
     "preset_base_item": "베이스 아이템",
     "preset_bulk": "Bulk",
     "hide_const_roll": "Roll is not variable",
+    "hide_jewellery_quality": "퀄리티가 장신구 속성에 이미 반영됨",
     "hide_ele_dps": "Elemental damage is not the main source of DPS",
     "hide_phys_dps": "Physical damage is not the main source of DPS",
     "hide_ele_res": "Filtering by exact Elemental Resistance unreasonably increases the price",
@@ -193,7 +207,8 @@
     "tag_explicit_veiled": "장막",
     "tag_explicit_incursion": "기습",
     "tag_explicit_infamous": "악명 높은",
-    "tag_explicit_essence": "에센스"
+    "tag_explicit_essence": "에센스",
+    "tag_explicit_rareonly": "희귀만"
   },
   "online_filter": {
     "offline_toggle": "오프라인 & 온라인",
@@ -268,6 +283,7 @@
   "map_check": {
     "name": "지도 체크",
     "has_outdated": "몇몇 모드의 표기가 달라졌습니다. 환경 설정에서 위험한 모드를 업데이트해주세요. (오래된 모드를 제거하면 이 메세지는 사라집니다.)",
+    "maven_reminder": "메이븐의 초대에 필요한 보스가 있습니다",
     "no_mods": "모드가 없습니다.",
     "profile": "Profile",
     "search_selected": "선택된 항목만",
@@ -345,6 +361,7 @@
     "loadout": "용병 스킬 구성"
   },
   "price_check": {
+    "default_settings": "기본 검색 필터",
     "name": "Price check",
     "hotkey" :"Auto-hide Mode",
     "hotkey_locked" :"Open without auto-hide",
@@ -364,6 +381,7 @@
     "use_tooltip_hover": "가격에 커서를 가져다 대면 아이템 상세 정보 표시",
     "use_tooltip_keybind": "SHIFT + 가격에 커서를 이동",
     "use_tooltip_always": "가격에 커서를 이동",
+    "disenchanting": "인챈트 해제 (예상)",
     "use_tooltip_off": "기능 끔"
   }
 }

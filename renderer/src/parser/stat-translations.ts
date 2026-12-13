@@ -14,7 +14,9 @@ export interface ParsedStat {
   readonly translation: StatMatcher
   roll?: {
     unscalable: boolean
-    legacy?: true
+    // Outside the copied modifier bounds; this does not prove historical origin.
+    generation?: 'legacy'
+    mechanicHint?: 'volatile' | 'reflecting'
     dp: boolean
     value: number
     min: number
@@ -77,16 +79,23 @@ const PLACEHOLDER_MAP = [
   [[0, 1, 2, 3], [1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2], [2, 3], [1, 3], [1, 2], [0, 3], [0, 2], [0, 1]]
 ]
 
-function * _statPlaceholderGenerator (stat: string) {
+const TEXTUAL_RANGE = '(...)'
+
+function * _statPlaceholderGenerator (stat: string, keepTextualRanges = false) {
   const matches: Array<{
     roll: number
     rollStr: string
     decimal: boolean
     bounds?: { min: number, max: number }
   }> = []
-  const withPlaceholders = stat
-    .replace(/\(\)/gm, '') // when GGG didn't provide advanced desc, like in "Passives in Radius of Wicked Ward() can be Allocated"
-    .replace(/(?<value>(?<!\d|\))[+-]?\d+(?:\.\d+)?)(?:\((?<min>.[^)-]*)(?:-(?<max>[^)]+))?\))?/gm, (_, roll: string, min?: string, max?: string) => {
+  let withPlaceholders = stat
+    .replaceAll('()', '') // when GGG didn't provide advanced desc, like in "Passives in Radius of Wicked Ward() can be Allocated"
+  if (!keepTextualRanges) {
+    // remove stat value ranges which are described textually
+    withPlaceholders = withPlaceholders.replaceAll(TEXTUAL_RANGE, '')
+  }
+  withPlaceholders = withPlaceholders
+    .replaceAll(/(?<value>(?<!\d|\))[+-]?\d+(?:\.\d+)?)(?:\((?<min>.[^)-]*)(?:-(?<max>[^)]+))?\))?/g, (_, roll: string, min?: string, max?: string) => {
       if (min != null && max == null) {
         // example: Sextant "# uses remaining", legacy rolls
         max = min
@@ -132,12 +141,25 @@ function * _statPlaceholderGenerator (stat: string) {
   yield { stat, values: [] }
 }
 
+// Since 3.30 the advanced copy shows a textual range as "(...)", e.g. the random gem
+// in "+3 to Level of all Ground Slam(...) Gems". The marker is what tells that stat
+// apart from the fixed one with the same plain text, so match it first as written.
+function * _statCombinations (text: string) {
+  if (text.includes(TEXTUAL_RANGE)) {
+    yield * _statPlaceholderGenerator(text, true)
+  }
+  yield * _statPlaceholderGenerator(text)
+}
+
 export function tryParseTranslation (
   stat: StatString,
   modType: ModifierType,
   itemCategory: ItemCategory | undefined
 ): ParsedStat | undefined {
-  for (const combination of _statPlaceholderGenerator(stat.string)) {
+  // Game effect descriptions insert zero-width spaces before linked gem names.
+  // The trade API's text has no such formatting characters.
+  const text = stat.string.replace(/\u200b/g, '')
+  for (const combination of _statCombinations(text)) {
     const found = findAndResolveTranslation({
       matchStr: combination.stat,
       modType: modType,
@@ -210,7 +232,7 @@ export function tryParseTranslation (
       roll: combination.values.length
         ? {
             unscalable: stat.unscalable,
-            legacy: legacyStatRolls || undefined,
+            generation: (legacyStatRolls) ? 'legacy' : undefined,
             dp: found.stat.dp || combination.values.some(stat => stat.decimal),
             value: getRollOrMinmaxAvg(combination.values.map(stat => stat.roll)),
             min: getRollOrMinmaxAvg(combination.values.map(stat => stat.bounds?.min ?? stat.roll)),

@@ -1,0 +1,56 @@
+{
+  "$comment": "Decisions about upstream SnosMe/awakened-poe-trade work. Statuses: adopted and rejected settle an item; partial and deferred keep it listed. Merged fork PRs citing an upstream SHA or 'upstream #N' count as adopted without an entry here. See .github/scripts/upstream_sync.py.",
+  "commits": {
+    "543423ab": {
+      "status": "adopted",
+      "note": "Ported across these PRs; the item-drop.json groups and ru/cmn-Hant matcher fixes landed in e28dc8a5. Kept on purpose: the fork's longer Timeless mod families, extra catalyst-quality matchers and unique-map dust values, and Fresh Meat on |149, which the live trade API confirms",
+      "fork_pr": [57, 60, 61, 65, 76]
+    },
+    "6e73f2fe": {
+      "status": "adopted",
+      "note": "Fork's own poedb slug handling in poedb-mods.ts"
+    },
+    "ce551eb7": {
+      "status": "rejected",
+      "note": "Upstream docs site version; the fork's docs are versioned separately"
+    },
+    "57b313cf": {
+      "status": "adopted",
+      "note": "Covered by the fork's own 3.30.0.4 regeneration from the game files and live trade API. Remaining differences are deliberate: no pre-3.30 legacy entries, no scourge IDs, retired items stay out, curated values kept",
+      "fork_pr": 76
+    },
+    "8a058baa": {
+      "status": "rejected",
+      "note": "Upstream docs site version; the fork's docs are versioned separately"
+    },
+    "844442d1": {
+      "status": "rejected",
+      "note": "Superseded by the fork's own Viscera support, which searches the exact base rather than the body-slot category",
+      "fork_pr": 80
+    },
+    "e5371540": {
+      "status": "adopted",
+      "note": "Ported, then superseded by the fork's 3.30.0.4 regeneration. The 29 Korean Timeless and trigger lines and the Harbinger, ko Mirage and Mazcotl refs differ on purpose: the fork follows the live trade text"
+    },
+    "2498730b": {
+      "status": "rejected",
+      "note": "Upstream docs site version; the fork's docs are versioned separately"
+    }
+  },
+  "pulls": {
+    "1094": {
+      "status": "adopted",
+      "note": "Currency calculator ported from the PR's commit 7ff1be35",
+      "fork_pr": 50
+    },
+    "1477": { "status": "rejected", "note": "Upstream issue-template docs" },
+    "1518": { "status": "rejected", "note": "POESESSID login; not wanted for now" },
+    "1612": { "status": "rejected", "note": "Unfinished WIP" },
+    "1739": { "status": "rejected", "note": "Upstream DEVELOPING.md step" },
+    "1820": { "status": "rejected", "note": "External browser button; small value" },
+    "1821": { "status": "rejected", "note": "Per-item auto-search toggle; small value" },
+    "1825": { "status": "rejected", "note": "Inscribed Ultimatum support; too large for the value" },
+    "1830": { "status": "deferred", "note": "Facetor's Lens; skipped for now. Needs non-English item entries" },
+    "1899": { "status": "rejected", "note": "Theme; the fork has its own UI direction" }
+  }
+}

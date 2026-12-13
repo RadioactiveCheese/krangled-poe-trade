@@ -7,14 +7,15 @@ import {
   StatBetter,
   BaseType
 } from '@/assets/data'
-import { ModifierType, sumStatsByModType } from './modifiers'
+import { ModifierType, ModifierMechanic, sumStatsByModType } from './modifiers'
 import { linesToStatStrings, tryParseTranslation, getRollOrMinmaxAvg, ParsedStat } from './stat-translations'
-import { ItemCategory } from './meta'
-import { IncursionRoom, ParsedItem, ItemInfluence, ItemRarity } from './ParsedItem'
+import { ItemCategory, ACCESSORY } from './meta'
+import { IncursionRoom, ParsedItem, ItemInfluence, ItemRarity, type UltimatumChallenge, type UltimatumReward } from './ParsedItem'
 import { magicBasetype } from './magic-name'
 import { isModInfoLine, groupLinesByMod, parseModInfoLine, parseModType, ModifierInfo, ParsedModifier, ENCHANT_LINE, SCOURGE_LINE, IMPLICIT_LINE } from './advanced-mod-desc'
 import { calcPropPercentile, QUALITY_STATS } from './calc-q20'
 import { resolveChartArea, resolveChartShape } from './chart'
+import { calcDisenchantDust } from './calc-disenchant-dust'
 
 type SectionParseResult =
   | 'SECTION_PARSED'
@@ -34,6 +35,7 @@ const parsers: Array<ParserFn | { virtual: VirtualParserFn }> = [
   parseUnidentified,
   { virtual: parseSuperior },
   { virtual: parseFoulborn },
+  { virtual: parseFated },
   { virtual: parseVestigial },
   parseSynthesised,
   parseCategoryByHelpText,
@@ -47,6 +49,7 @@ const parsers: Array<ParserFn | { virtual: VirtualParserFn }> = [
   parseVaalGem,
   parseArmour,
   parseWeapon,
+  parseAccessory,
   parseMemoryStrands,
   parseFlask,
   parseTincture,
@@ -62,6 +65,7 @@ const parsers: Array<ParserFn | { virtual: VirtualParserFn }> = [
   parseChartProperties,
   parseChartShape,
   parseAreaLevel,
+  parseInscribedUltimatum,
   parseAtzoatlRooms,
   parseMirroredTablet,
   parseFilledCoffin,
@@ -84,12 +88,27 @@ const parsers: Array<ParserFn | { virtual: VirtualParserFn }> = [
   parseModifiers, // scourge
   parseModifiers, // implicit
   parseModifiers, // explicit
+  { virtual: augmentModifiers },
   { virtual: transformToLegacyModifiers },
   { virtual: parseFractured },
-  { virtual: parseBlightedMap },
   { virtual: pickCorrectVariant },
+  { virtual: updateDisenchantDust },
   { virtual: calcBasePercentile }
 ]
+
+function updateDisenchantDust (item: ParsedItem) {
+  item.dustEquivalent = calcDisenchantDust(item)
+}
+
+export function makeIdentifiedUnique (uniqueInfo: BaseType, unidentified: ParsedItem): ParsedItem {
+  const preview: ParsedItem = {
+    ...unidentified,
+    info: uniqueInfo,
+    uniqueBase: unidentified.uniqueBase ?? unidentified.info
+  }
+  updateDisenchantDust(preview)
+  return Object.freeze(preview)
+}
 
 export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
   try {
@@ -105,6 +124,12 @@ export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
 
     sections.shift()
     parsed.value.rawText = clipboard
+
+    // Eldritch item markers can share the modifiers or item-status section.
+    for (const section of sections) {
+      stripEldritchItemMarkers(section)
+    }
+    sections = sections.filter(section => section.length)
 
     // each section can be parsed at most by one parser
     for (const parser of parsers) {
@@ -124,13 +149,21 @@ export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
         }
       }
     }
-    if (parsed.value.info.refName === 'Scrying Orb' && !parsed.value.mapArea) {
+    if ((parsed.value.info.refName === 'Scrying Orb' || parsed.value.info.area?.blighted) && !parsed.value.mapArea) {
       return err('item.parse_error')
     }
     return Object.freeze(parsed)
   } catch (e) {
     console.log(e)
     return err('item.parse_error')
+  }
+}
+
+function stripEldritchItemMarkers (section: string[]): void {
+  while (section.length) {
+    const lastLine = section[section.length - 1]
+    if (lastLine !== _$.ITEM_EATER && lastLine !== _$.ITEM_EXARCH) break
+    section.pop()
   }
 }
 
@@ -155,28 +188,20 @@ function itemTextToSections (text: string) {
 }
 
 function normalizeName (item: ParserState) {
+  // The trade API lists Viscera by base name, without the in-game tier prefix.
+  // Only strip a tier when the remaining name is a known Viscera base.
+  const viscera = /^(?:Lesser|Greater) (.+)$/.exec(item.name)
+  if (!item.baseType && !item.rarity && viscera &&
+    ITEM_BY_TRANSLATED('ITEM', viscera[1])?.some(info => info.category === ItemCategory.Viscera)
+  ) {
+    item.visceraName = item.name
+    item.name = viscera[1]
+  }
+
   if (item.rarity === ItemRarity.Magic) {
     const baseType = magicBasetype(item.name)
     if (baseType) {
       item.name = baseType
-    }
-  }
-
-  if (item.rarity === ItemRarity.Normal ||
-      item.rarity === ItemRarity.Rare
-  ) {
-    if (item.baseType) {
-      if (_$.MAP_BLIGHTED.test(item.baseType)) {
-        item.baseType = _$.MAP_BLIGHTED.exec(item.baseType)![1]
-      } else if (_$.MAP_BLIGHT_RAVAGED.test(item.baseType)) {
-        item.baseType = _$.MAP_BLIGHT_RAVAGED.exec(item.baseType)![1]
-      }
-    } else {
-      if (_$.MAP_BLIGHTED.test(item.name)) {
-        item.name = _$.MAP_BLIGHTED.exec(item.name)![1]
-      } else if (_$.MAP_BLIGHT_RAVAGED.test(item.name)) {
-        item.name = _$.MAP_BLIGHT_RAVAGED.exec(item.name)![1]
-      }
     }
   }
 
@@ -227,7 +252,9 @@ function findInDatabase (item: ParserState) {
   item.info = info[0]
   // same for every variant
   if (!item.category) {
-    if (item.info.craftable) {
+    if (item.info.category) {
+      item.category = item.info.category
+    } else if (item.info.craftable) {
       item.category = item.info.craftable.category
     } else if (item.info.unique) {
       item.category = ITEM_BY_REF('ITEM',
@@ -253,6 +280,9 @@ function parseAreaPropNested (line: string, item: ParsedItem): boolean {
   if (line.startsWith(_$.MAP_ITEM_QUANTITY)) {
     item.areaItemQuantity = parseInt(line.slice(_$.MAP_ITEM_QUANTITY.length), 10)
     return true
+  } else if (line.startsWith(_$.MAP_ATLAS_DROPS)) {
+    item.areaAtlasDrops = parseInt(line.slice(_$.MAP_ATLAS_DROPS.length), 10)
+    return true
   } else if (line.startsWith(_$.MAP_ITEM_RARITY)) {
     item.areaItemRarity = parseInt(line.slice(_$.MAP_ITEM_RARITY.length), 10)
     return true
@@ -274,14 +304,20 @@ function parseMap (section: string[], item: ParsedItem) {
     } else if (line.startsWith(_$.MAP_MORE_MAPS)) {
       item.mapMoreMaps = parseInt(line.slice(_$.MAP_MORE_MAPS.length), 10)
       isParsed = 'SECTION_PARSED'
-    } else if (line.startsWith(_$.MAP_MORE_SCARABS)) {
-      item.mapMoreScarabs = parseInt(line.slice(_$.MAP_MORE_SCARABS.length), 10)
+    } else if (line.startsWith(_$.MAP_MORE_THREADS)) {
+      item.mapMoreThreads = parseInt(line.slice(_$.MAP_MORE_THREADS.length), 10)
       isParsed = 'SECTION_PARSED'
     } else if (line.startsWith(_$.MAP_MORE_CURRENCY)) {
       item.mapMoreCurrency = parseInt(line.slice(_$.MAP_MORE_CURRENCY.length), 10)
       isParsed = 'SECTION_PARSED'
     } else if (line.startsWith(_$.MAP_MORE_DIVINATION_CARDS)) {
       item.mapMoreDivCards = parseInt(line.slice(_$.MAP_MORE_DIVINATION_CARDS.length), 10)
+      isParsed = 'SECTION_PARSED'
+    } else if (line.startsWith(_$.MAP_AREA)) {
+      const areaName = line.slice(_$.MAP_AREA.length)
+      const areaInfo = ITEM_BY_TRANSLATED('AREA', areaName)
+      if (!areaInfo?.length) throw new Error('Unknown Area name.')
+      item.mapArea = areaInfo[0]
       isParsed = 'SECTION_PARSED'
     } else if (_$.MAP_COMPLETION_REWARD.test(line)) {
       const rewardName = _$.MAP_COMPLETION_REWARD.exec(line)![1]
@@ -295,23 +331,6 @@ function parseMap (section: string[], item: ParsedItem) {
   return isParsed
 }
 
-function parseBlightedMap (item: ParsedItem) {
-  if (item.category !== ItemCategory.Map) return
-
-  const calc = item.statsByType.find(calc =>
-    calc.type === ModifierType.Implicit &&
-    calc.stat.ref.startsWith('Area is infested with Fungal Growths'))
-  if (calc !== undefined) {
-    if (calc.sources[0].contributes!.value === 9) {
-      item.mapBlighted = 'Blight-ravaged'
-      item.info.icon = ITEM_BY_REF('ITEM', 'Blight-ravaged Map')![0].icon
-    } else {
-      item.mapBlighted = 'Blighted'
-      item.info.icon = ITEM_BY_REF('ITEM', 'Blighted Map')![0].icon
-    }
-  }
-}
-
 function parseFractured (item: ParserState) {
   if (item.newMods.some(mod => mod.info.type === ModifierType.Fractured)) {
     item.isFractured = true
@@ -319,10 +338,21 @@ function parseFractured (item: ParserState) {
 }
 
 function pickCorrectVariant (item: ParserState) {
-  if (!item.info.disc) return
+  item.info = pickVariant(item.infoVariants, item) ?? item.infoVariants[0]
+  if (item.info.unique) {
+    const bases = ITEM_BY_REF('ITEM', item.info.unique.base)
+    if (bases) {
+      item.uniqueBase = pickVariant(bases, item) ?? bases[0]
+    }
+  }
+}
 
-  for (const variant of item.infoVariants) {
-    const cond = variant.disc!
+function pickVariant (variants: BaseType[], item: ParsedItem): BaseType | undefined {
+  if (variants.length <= 1) return variants[0]
+
+  for (const variant of variants) {
+    const cond = variant.disc
+    if (!cond) return variant
 
     if (cond.propAR && !item.armourAR) continue
     if (cond.propEV && !item.armourEV) continue
@@ -347,7 +377,7 @@ function pickCorrectVariant (item: ParserState) {
 
     if (cond.sectionText && !item.rawText.includes(cond.sectionText)) continue
 
-    item.info = variant
+    return variant
   }
 
   // it may happen that we don't find correct variant
@@ -383,7 +413,6 @@ function parseNamePlate (section: string[]) {
     name: name,
     baseType: baseType,
     isUnidentified: false,
-    isCorrupted: false,
     newMods: [],
     statsByType: [],
     unknownModifiers: [],
@@ -450,10 +479,13 @@ function parseInfluence (section: string[], item: ParsedItem) {
 
 function parseCorrupted (section: string[], item: ParsedItem) {
   if (section[0] === _$.CORRUPTED) {
-    item.isCorrupted = true
+    item.isCorrupted = {}
+    return 'SECTION_PARSED'
+  } else if (section[0] === _$.TWICE_CORRUPTED) {
+    item.isCorrupted = { twice: true }
     return 'SECTION_PARSED'
   } else if (section[0] === _$.UNMODIFIABLE) {
-    item.isCorrupted = true
+    item.isCorrupted = {}
     item.isUnmodifiable = true
     return 'SECTION_PARSED'
   }
@@ -472,7 +504,8 @@ function parseFoil (section: string[], item: ParsedItem) {
 }
 
 function parseUnidentified (section: string[], item: ParsedItem) {
-  if (section[0] === _$.UNIDENTIFIED) {
+  // 3.30 adds the item's unidentified tier: "Unidentified (Tier 5)"
+  if (section[0] === _$.UNIDENTIFIED || _$.UNIDENTIFIED_TIER.test(section[0])) {
     item.isUnidentified = true
     return 'SECTION_PARSED'
   }
@@ -506,9 +539,10 @@ function parseVaalGem (section: string[], item: ParserState) {
   if (item.category !== ItemCategory.Gem) return 'PARSER_SKIPPED'
 
   if (section.length === 1) {
-    const gemInfo = ITEM_BY_TRANSLATED('GEM', section[0])
-    if (gemInfo) {
-      item.vaalGem = gemInfo[0]
+    // only a Vaal gem's name: any other one-line section must not mark the gem as Vaal
+    const vaalGem = ITEM_BY_TRANSLATED('GEM', section[0])?.find(gem => gem.gem?.vaal)
+    if (vaalGem) {
+      item.vaalGem = vaalGem
       return 'SECTION_PARSED'
     }
   }
@@ -534,7 +568,8 @@ function parseImbuedGem (section: string[], item: ParsedItem) {
   if (item.category !== ItemCategory.Gem) return 'PARSER_SKIPPED'
 
   if (section.length === 1) {
-    const support = STAT_BY_MATCH_STR(section[0])
+    // The game puts a zero-width space before the support's name.
+    const support = STAT_BY_MATCH_STR(section[0].replace(/\u200b/g, ''))
     if (!support) return 'SECTION_SKIPPED'
 
     item.newMods.push({
@@ -692,6 +727,27 @@ function parseMemoryStrands (section: string[], item: ParsedItem) {
   return 'SECTION_SKIPPED'
 }
 
+function parseAccessory (section: string[], item: ParsedItem) {
+  if (!item.category || !ACCESSORY.has(item.category)) return 'PARSER_SKIPPED'
+  let parsed = false
+  for (const line of section) {
+    // The translated matcher identifies quality. A trailing annotation is
+    // optional and may be localized; its text is not part of the stat.
+    const text = line.replace(/\s*[（(][^（）()]*[）)]\s*$/, '').trimEnd()
+    const found = tryParseTranslation({ string: text, unscalable: true }, ModifierType.Pseudo, item.category)
+    if (!found?.stat.jewelleryQuality || !found.roll || found.roll.value < 0) continue
+    item.quality = found.roll.value
+    item.newMods.push({ info: { tags: [], type: ModifierType.Pseudo }, stats: [found] })
+    parsed = true
+  }
+  if (parsed) {
+    // The whole section is consumed, including nested Memory Strands.
+    parseMemoryStrandsNested(section, item)
+    return 'SECTION_PARSED'
+  }
+  return 'SECTION_SKIPPED'
+}
+
 function parseLogbookArea (section: string[], item: ParsedItem) {
   if (item.info.refName !== 'Expedition Logbook') return 'PARSER_SKIPPED'
   if (section.length < 3) return 'SECTION_SKIPPED'
@@ -817,7 +873,8 @@ function parseModifiers (section: string[], item: ParsedItem) {
     item.rarity !== ItemRarity.Normal &&
     item.rarity !== ItemRarity.Magic &&
     item.rarity !== ItemRarity.Rare &&
-    item.rarity !== ItemRarity.Unique
+    item.rarity !== ItemRarity.Unique &&
+    item.category !== ItemCategory.Viscera
   ) {
     return 'PARSER_SKIPPED'
   }
@@ -920,8 +977,8 @@ function parseScryingOrb (section: string[], item: ParsedItem) {
   if (item.info.refName !== 'Scrying Orb') return 'PARSER_SKIPPED'
 
   if (section.length === 1) {
-    if (section[0].startsWith(_$.SCRYING_MAP_AREA)) {
-      const areaName = section[0].slice(_$.SCRYING_MAP_AREA.length)
+    if (section[0].startsWith(_$.MAP_AREA)) {
+      const areaName = section[0].slice(_$.MAP_AREA.length)
       const areaInfo = ITEM_BY_TRANSLATED('AREA', areaName)
       if (!areaInfo?.length) throw new Error('Unknown Area name.')
       item.mapArea = areaInfo[0]
@@ -966,6 +1023,17 @@ function parseFoulborn (item: ParserState) {
   if (_$.FOULBORN_NAME.test(item.name)) {
     item.name = _$.FOULBORN_NAME.exec(item.name)![1]
     item.isFoulborn = true
+  }
+}
+
+// 3.30 "Fated" equipment: the trade site lists it under the plain base type.
+function parseFated (item: ParserState) {
+  if (item.baseType) {
+    const match = _$.FATED_NAME.exec(item.baseType)
+    if (match) item.baseType = match[1]
+  } else {
+    const match = _$.FATED_NAME.exec(item.name)
+    if (match) item.name = match[1]
   }
 }
 
@@ -1142,6 +1210,57 @@ function parseAreaLevel (section: string[], item: ParsedItem) {
   return 'SECTION_PARSED'
 }
 
+// Challenge, Area Level, Requires Sacrifice and Reward lines, in that order. Only the
+// challenge text needs a localized string: the reward kind follows from what the
+// sacrifice and reward name, which works in every language with item data.
+function parseInscribedUltimatum (section: string[], item: ParsedItem) {
+  if (item.info.refName !== 'Inscribed Ultimatum') return 'PARSER_SKIPPED'
+  if (section.length < 4 || !section[1].startsWith(_$.AREA_LEVEL)) return 'SECTION_SKIPPED'
+
+  const value = (line: string) => line.slice(line.indexOf(': ') + 2)
+  const challengeText = value(section[0])
+  const sacrificeText = value(section[2])
+  const rewardText = value(section[3])
+
+  const quantity = /^(.+) x(\d+)$/.exec(sacrificeText)
+  const sacrificeName = quantity ? quantity[1] : sacrificeText
+  const rewardUnique = ITEM_BY_TRANSLATED('UNIQUE', rewardText)?.[0]
+  const sacrifice = rewardUnique
+    ? ITEM_BY_TRANSLATED('UNIQUE', sacrificeName)?.[0]
+    : ITEM_BY_TRANSLATED('DIVINATION_CARD', sacrificeName)?.[0] ??
+      ITEM_BY_TRANSLATED('ITEM', sacrificeName)?.[0] ??
+      ITEM_BY_TRANSLATED('UNIQUE', sacrificeName)?.[0]
+
+  let reward: UltimatumReward | undefined
+  if (rewardUnique || sacrifice?.namespace === 'UNIQUE') {
+    reward = 'ExchangeUnique'
+  } else if (sacrifice?.namespace === 'DIVINATION_CARD') {
+    reward = 'DoubleDivCards'
+  } else if (sacrifice) {
+    reward = 'DoubleCurrency'
+  } else if (!quantity) {
+    // "Mirrorable, Rare Item" names no item.
+    reward = 'MirrorRare'
+  }
+
+  const challenges = _$.ULTIMATUM_CHALLENGE
+  const challenge = challenges && (Object.keys(challenges) as UltimatumChallenge[])
+    .find(id => challenges[id].toLowerCase() === challengeText.toLowerCase())
+
+  item.areaLevel = Number(value(section[1]))
+  item.ultimatum = {
+    challenge,
+    challengeText,
+    reward,
+    rewardText,
+    sacrifice,
+    sacrificeText,
+    sacrificeQuantity: quantity ? Number(quantity[2]) : 1,
+    rewardUnique
+  }
+  return 'SECTION_PARSED'
+}
+
 function parseAtzoatlRooms (section: string[], item: ParsedItem) {
   if (item.info.refName !== 'Chronicle of Atzoatl') return 'PARSER_SKIPPED'
   if (section[0] !== _$.INCURSION_OPEN) return 'SECTION_SKIPPED'
@@ -1266,6 +1385,28 @@ function parseStatsFromMod (lines: string[], item: ParsedItem, modifier: ParsedM
   })))
 }
 
+function augmentModifiers (item: ParsedItem) {
+  for (const mod of item.newMods) {
+    if (item.isSynthesised && mod.info.type === ModifierType.Implicit) {
+      mod.info.mechanic ??= ModifierMechanic.Synthesised
+    }
+
+    for (const stat of mod.stats) {
+      if (stat.roll?.generation !== 'legacy' || stat.roll.unscalable) continue
+
+      // Clipboard text cannot distinguish an old roll from a currency-enhanced roll.
+      // Keep the bound fact intact; hints are only for explanatory UI.
+      if (item.rarity === ItemRarity.Unique && item.isCorrupted) {
+        stat.roll.mechanicHint = 'volatile'
+      } else if (item.rarity === ItemRarity.Rare && item.isMirrored &&
+        (item.category === ItemCategory.Ring || item.category === ItemCategory.Amulet)
+      ) {
+        stat.roll.mechanicHint = 'reflecting'
+      }
+    }
+  }
+}
+
 /**
  * @deprecated
  */
@@ -1274,9 +1415,7 @@ function transformToLegacyModifiers (item: ParsedItem) {
 }
 
 function calcBasePercentile (item: ParsedItem) {
-  const info = item.info.unique
-    ? ITEM_BY_REF('ITEM', item.info.unique.base)![0].armour
-    : item.info.armour
+  const info = item.uniqueBase?.armour ?? item.info.armour
   if (!info) return
 
   // Base percentile is the same for all defences.

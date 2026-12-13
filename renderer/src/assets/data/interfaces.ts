@@ -14,11 +14,13 @@ export enum StatBetter {
 }
 
 export interface Stat {
+  jewelleryQuality?: { catalyst: string }
   ref: string
   dp?: true
   matchers: StatMatcher[]
   better: StatBetter
   modFamily?: string[]
+  reminderText?: string
   fromAreaMods?: 'yes' | 'ubermap_exclusive' | 'heist_exclusive'
   anointments?: Array<{ roll: number, oils: string }>
   mercenary?: { icon?: string, supports?: string[], tier?: number, canonical?: string, syntheticFamily?: true }
@@ -74,6 +76,8 @@ export interface BaseType {
   tradeTag?: string
   exchangeable?: true
   tradeDisc?: string
+  // Non-craftable equipment can still have a price-check category.
+  category?: ItemCategory
   disc?: {
     propAR?: true
     propEV?: true
@@ -97,6 +101,7 @@ export interface BaseType {
   area?: {
     screenshot?: string
     special?: true
+    blighted?: true
   }
   gem?: {
     vaal?: true
@@ -132,14 +137,17 @@ export interface TranslationDict {
   RARITY_QUEST: string
   MAP_TIER: RegExp
   MAP_ITEM_QUANTITY: string
+  MAP_ATLAS_DROPS: string
   MAP_ITEM_RARITY: string
   MAP_MONSTER_PACK_SIZE: string
   MAP_MORE_MAPS: string
-  MAP_MORE_SCARABS: string
+  MAP_MORE_THREADS: string
   MAP_MORE_CURRENCY: string
   MAP_MORE_DIVINATION_CARDS: string
   MAP_COMPLETION_REWARD: RegExp
   CHART_SHAPE?: string
+  // Clipboard text of each Inscribed Ultimatum challenge, keyed by trade option id.
+  ULTIMATUM_CHALLENGE?: Record<'Exterminate' | 'Survival' | 'Defense' | 'Conquer', string>
   CHART_SULPHUR?: string
   CHART_GOLD?: string
   RARITY: string
@@ -164,6 +172,7 @@ export interface TranslationDict {
   TAG_WARD: string
   BLOCK_CHANCE: string
   CORRUPTED: string
+  TWICE_CORRUPTED: string
   UNIDENTIFIED: string
   ITEM_SUPERIOR: RegExp
   MAP_BLIGHTED: RegExp
@@ -220,6 +229,11 @@ export interface TranslationDict {
   IMPLICIT_MODIFIER: string
   FRACTURED_PREFIX: string
   FRACTURED_SUFFIX: string
+  /** English only: its header names the side ("Rare-only Prefix Modifier"). */
+  RARE_ONLY_PREFIX?: string
+  RARE_ONLY_SUFFIX?: string
+  /** A header that does not name the side: other languages, and English before 3.30.0.3 ("{ Rare-only (Tier: 1) }"). */
+  RARE_ONLY_AFFIX?: string
   UNSCALABLE_VALUE: string
   CORRUPTED_IMPLICIT: string
   MODIFIER_INCREASED: RegExp
@@ -227,6 +241,8 @@ export interface TranslationDict {
   INCURSION_OBSTRUCTED: string
   EATER_IMPLICIT: RegExp
   EXARCH_IMPLICIT: RegExp
+  ITEM_EATER: string
+  ITEM_EXARCH: string
   ELDRITCH_MOD_R1: string
   ELDRITCH_MOD_R2: string
   ELDRITCH_MOD_R3: string
@@ -248,11 +264,13 @@ export interface TranslationDict {
   FOIL_UNIQUE: string
   UNMODIFIABLE: string
   FOULBORN_NAME: RegExp
+  FATED_NAME: RegExp
+  UNIDENTIFIED_TIER: RegExp
   FOULBORN_MODIFIER: string
   VESTIGIAL_NAME: RegExp
   VESTIGIAL_MODIFIER?: string
   VESTIGIAL_IMPLICIT?: string
-  SCRYING_MAP_AREA: string
+  MAP_AREA: string
   // ---
   CHAT_SYSTEM: RegExp
   CHAT_TRADE: RegExp

@@ -32,8 +32,11 @@
           :class="{ 'mr-4': Boolean(rollOptions) }" />
         <slot name="inputs">
           <div v-if="showInputs"
-            class="flex items-baseline gap-x-1 ml-auto">
-            <div v-if="showQ20Notice" :class="$style['qualityLabel']">{{ t('item.prop_quality', [calcQuality]) }}</div>
+            class="flex items-baseline gap-x-1 shrink-0 ml-auto">
+            <div v-if="showQ20Notice"
+              :class="$style.qualityLabel">{{ t('item.prop_quality', [calcQuality]) }}</div>
+            <img v-for="indicator of rollTags"
+              :class="$style.rollTag" :src="indicator.src" :title="indicator.title" :alt="indicator.title">
             <div class="flex gap-x-px">
               <input :class="$style['rollInput']" :placeholder="t('min')" :min="roll?.bounds?.min" :max="roll?.bounds?.max" :step="changeStep" type="number"
                 ref="inputMinEl"
@@ -43,18 +46,13 @@
                 v-model.number="inputMax" @focus="inputFocus($event, 'max')" @mousewheel.stop>
             </div>
           </div>
-          <div v-else-if="rollOptions" :class="$style.rollOptions">
-            <button v-for="option of rollOptions" :key="option.value" type="button"
-              @click="handleOptionClick($event, option.value)"
-              :class="[$style.rollOption, {
-                [$style.filterChecked]: !filter.disabled,
-                [$style.checked]: option.value === filter.option!.value
-              }]">{{ option.text }}</button>
-          </div>
+          <filter-modifier-options v-else-if="miniFilter && rollOptions"
+            :class="$style.miniRollOptions" show-checked="currentDisabled"
+            :options="rollOptions" :filter="filter" />
         </slot>
       </div>
       <div class="flex pt-px" v-if="!miniFilter">
-        <div class="w-5 flex items-start">
+        <div class="w-5 flex flex-shrink-0 items-start">
           <ui-popover v-if="isHidden" tag-name="div" class="flex" placement="right-start" boundary="#price-window">
             <template #target>
               <span class="text-xs leading-none text-gray-600 cursor-pointer">
@@ -66,22 +64,33 @@
             </template>
           </ui-popover>
         </div>
-        <div class="flex-1 min-w-0 flex items-start gap-x-2">
-          <span v-if="filter.not"
-            :class="[$style['tag'], $style['tag-not']]">{{ t('filters.tag_not') }}</span>
-          <span v-if="showTag"
-            :class="[$style['tag'], $style[`tag-${tag}`]]">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}{{ (filter.sources.length > 1) ? ` x ${filter.sources.length}` : null }}</span>
-          <filter-modifier-tiers :filter="filter" :item="item" />
-          <filter-modifier-item-has-empty :filter="filter" />
+        <div class="flex-1 flex flex-col min-w-0">
+          <div class="flex min-w-0">
+            <div class="flex-1 min-w-0 flex items-start gap-x-2">
+              <span v-if="filter.not"
+                :class="[$style['tag'], $style['tag-not']]">{{ t('filters.tag_not') }}</span>
+              <span v-if="showTag"
+                :class="[$style['tag'], $style[`tag-${tag}`]]">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}{{ (filter.sources.length > 1) ? ` x ${filter.sources.length}` : null }}</span>
+              <filter-modifier-tiers v-if="!roll?.bounds || item.rarity !== ItemRarity.Unique"
+                :filter="filter" :item="item" />
+              <filter-modifier-options v-if="rollOptions"
+                show-checked="always"
+                :options="rollOptions"
+                :filter="filter" />
+            </div>
+            <stat-roll-slider v-if="roll && roll.bounds && item.rarity === ItemRarity.Unique"
+              class="ml-2 mr-4" style="width: 12.5rem;"
+              v-model="sliderValue"
+              :roll="roll.value"
+              :dp="roll.dp"
+              :bounds="roll.bounds"
+            />
+            <div style="min-width: calc(2*3rem + 1px)" />
+          </div>
+          <div v-if="filter.reminderText" :class="$style.reminderText">
+            <div>{{ filter.reminderText }}</div>
+          </div>
         </div>
-        <stat-roll-slider v-if="roll && roll.bounds"
-          class="ml-2 mr-4" style="width: 12.5rem;"
-          v-model="sliderValue"
-          :roll="roll.value"
-          :dp="roll.dp"
-          :bounds="roll.bounds"
-        />
-        <div style="width: calc(2*3rem + 1px)" />
       </div>
     </div>
     <modifier-anointment class="self-center" :filter="filter" />
@@ -95,21 +104,18 @@ import UiPopover from '@/web/ui/Popover.vue'
 import StatRollSlider from '../../ui/StatRollSlider.vue'
 import ItemModifierText from '../../ui/ItemModifierText.vue'
 import ModifierAnointment from './FilterModifierAnointment.vue'
-import FilterModifierItemHasEmpty from './FilterModifierItemHasEmpty.vue'
+import FilterModifierOptions, { type RollOption } from './FilterModifierOptions.vue'
 import FilterModifierTiers from './FilterModifierTiers.vue'
 import { AppConfig } from '@/web/Config'
 import { ItemCategory, ItemRarity, ParsedItem } from '@/parser'
+import { getTradeMaxQuality } from '@/parser/calc-q20'
 import { FilterTag, StatFilter, INTERNAL_TRADE_IDS } from './interfaces'
 import SourceInfo from './SourceInfo.vue'
 import { SearchMode as MercSearchMode } from './pseudo/mercenary.js'
-
-interface RollOption {
-  text: string
-  value: number
-}
+import { ItemHasEmptyModifier } from './interfaces'
 
 export default defineComponent({
-  components: { ItemModifierText, ModifierAnointment, FilterModifierItemHasEmpty, FilterModifierTiers, SourceInfo, StatRollSlider, UiPopover },
+  components: { ItemModifierText, ModifierAnointment, FilterModifierOptions, FilterModifierTiers, SourceInfo, StatRollSlider, UiPopover },
   emits: ['update:groupExpanded'],
   props: {
     filter: {
@@ -155,9 +161,7 @@ export default defineComponent({
       props.item.info.refName !== 'Mirrored Tablet' &&
       props.item.info.refName !== 'Filled Coffin' &&
       props.item.category !== ItemCategory.Gem &&
-      !(props.item.rarity === ItemRarity.Unique && (
-        props.filter.tag === FilterTag.Explicit ||
-        props.filter.tag === FilterTag.Pseudo))
+      !(props.item.rarity === ItemRarity.Unique && props.filter.tag === FilterTag.Explicit && (props.filter.roll?.bounds || props.filter.hidden) && !props.grouped)
     )
 
     const showQ20Notice = computed(() => {
@@ -171,7 +175,7 @@ export default defineComponent({
       ].includes(props.filter.tradeId[0])
     })
 
-    const calcQuality = computed(() => Math.max(20, props.item.quality || 0))
+    const calcQuality = computed(() => getTradeMaxQuality(props.item))
 
     const inputMinEl = ref<HTMLInputElement | null>(null)
     const inputMaxEl = ref<HTMLInputElement | null>(null)
@@ -214,17 +218,6 @@ export default defineComponent({
       props.filter.disabled = false
     }
 
-    function handleOptionClick (e: MouseEvent, value: number) {
-      e.preventDefault()
-
-      if (value === props.filter.option!.value) {
-        props.filter.disabled = !props.filter.disabled
-      } else {
-        props.filter.option!.value = value
-        props.filter.disabled = false
-      }
-    }
-
     function toggleFilter (e: MouseEvent) {
       e.preventDefault()
 
@@ -252,6 +245,7 @@ export default defineComponent({
     const { t } = useI18n()
 
     return {
+      ItemRarity,
       t,
       showTag,
       showQ20Notice,
@@ -271,7 +265,6 @@ export default defineComponent({
       miniFilter: computed(() => !props.filter.hidden && (
         props.filter.tag === FilterTag.MercenarySupport ||
         (props.filter.tag === FilterTag.Property && props.item.info.refName === 'Mercenary Warrant') ||
-        props.item.info.refName === 'Chronicle of Atzoatl' ||
         props.item.info.refName === 'Mirrored Tablet' ||
         props.item.info.refName === 'Filled Coffin' ||
         props.item.category === ItemCategory.Gem
@@ -280,6 +273,13 @@ export default defineComponent({
       changeStep: computed(() => props.filter.roll!.dp ? 0.01 : 1),
       showInputs: computed(() => props.filter.roll != null && !props.filter.oils),
       rollOptions: computed<RollOption[] | undefined>(() => {
+        if (props.filter.tradeId[0] === 'item.has_empty_modifier' && props.filter.option) {
+          return [
+            { text: t('filters.option_empty_affix'), value: ItemHasEmptyModifier.Any },
+            { text: t('filters.option_empty_prefix'), value: ItemHasEmptyModifier.Prefix },
+            { text: t('filters.option_empty_suffix'), value: ItemHasEmptyModifier.Suffix }
+          ]
+        }
         if (props.filter.tag === FilterTag.MercenarySupport && props.filter.option) {
           return [
             { text: t('filters.option_merc_required'), value: MercSearchMode.Required },
@@ -298,6 +298,23 @@ export default defineComponent({
       }),
       roll: computed(() => props.filter.roll),
       isHidden: computed(() => props.filter.hidden != null),
+      rollTags: computed(() => {
+        const out: Array<{ src: string, title?: string }> = []
+        for (const source of props.filter.sources) {
+          if (source.stat.roll?.mechanicHint === 'volatile') {
+            out.push({ src: '/images/VolatileVaalOrb.png', title: t('modifier_hint.volatile') }); break
+          } else if (source.stat.roll?.mechanicHint === 'reflecting') {
+            out.push({ src: '/images/ReflectingMist.png', title: t('modifier_hint.reflecting') }); break
+          }
+        }
+        const increased = props.filter.sources.some(source =>
+          source.modifier.info.rollIncr &&
+          source.stat.roll && !source.stat.roll.unscalable)
+        if (increased) {
+          out.push({ src: '/images/increased.png' })
+        }
+        return out
+      }),
       hiddenReason: computed(() => t(props.filter.hidden!)),
       showSourceInfo: computed(() =>
         props.showSources &&
@@ -312,7 +329,6 @@ export default defineComponent({
           )
         )),
       inputFocus,
-      handleOptionClick,
       toggleFilter,
       toggleExpanded,
       smartToggle
@@ -366,7 +382,7 @@ export default defineComponent({
     width: theme('width.4');
     margin-right: theme('spacing.1');
     position: relative;
-    top: 2px;
+    top: 0.125rem;
     margin-top: -99px; /* not allowed to extend baseline */
   }
 
@@ -408,36 +424,15 @@ export default defineComponent({
 }
 
 .qualityLabel {
-  @apply text-gray-500;
-  @apply border border-gray-700;
-  @apply rounded;
-  @apply px-2;
-  text-align: center;
+  padding-right: theme('spacing.1');
+  color: theme('colors.gray.500');
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
-.rollOptions {
-  display: flex;
-  align-items: baseline;
-  gap: theme('spacing.1');
+.miniRollOptions {
   margin: -99px 0; /* not allowed to extend baseline */
   margin-left: auto;
-}
-
-.rollOption {
-  background: theme('colors.gray.700');
-  color: theme('colors.gray.400');
-  padding: 0 theme('spacing.2');
-  border: 1px solid transparent;
-  min-width: theme('width.10');
-  text-align: center;
-  white-space: nowrap;
-  line-height: 1.125rem;
-  border-radius: theme('borderRadius.DEFAULT');
-
-  &.checked.filterChecked {
-    color: theme('colors.gray.300');
-    border-color: theme('colors.gray.500');
-  }
 }
 
 .mods {
@@ -461,6 +456,7 @@ export default defineComponent({
   @apply rounded;
   @apply text-xs;
   line-height: 1;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: clip;
 }
@@ -479,7 +475,8 @@ export default defineComponent({
 .tag-explicit-veiled,
 .tag-explicit-incursion,
 .tag-explicit-infamous,
-.tag-explicit-essence {
+.tag-explicit-essence,
+.tag-explicit-rareonly {
   display: flex;
   align-items: center;
   @apply -mx-1 pl-0.5 gap-x-0.5 text-gray-600;
@@ -516,12 +513,14 @@ export default defineComponent({
   background-image: url('/images/mercenary.png'); }
 .tag-explicit-essence::before {
   background-image: url('/images/essence.png'); }
+.tag-explicit-rareonly::before {
+  background-image: url('/images/rareonly.png'); }
 
 .tag-corrupted,
 .tag-brick {
   @apply bg-red-700 text-red-100; }
 .tag-fractured {
-  @apply bg-yellow-400 text-black; }
+  @apply bg-orange-300 text-black; }
 .tag-crafted, .tag-synthesised {
   @apply bg-blue-600 text-blue-100; }
 .tag-implicit,
@@ -544,6 +543,43 @@ export default defineComponent({
 .tag-pseudo,
 .tag-not {
   @apply bg-gray-700 text-black; }
+
+.rollTag {
+  width: theme('width.5');
+  position: relative;
+  top: 0.3125rem;
+  margin-top: -99px; /* not allowed to extend baseline */
+}
+
+.reminderText {
+  font-style: italic;
+  white-space: pre;
+  cursor: default;
+  position: relative;
+
+  & > div {
+    color: theme('colors.gray.500');
+    background: theme('colors.gray.800');
+    min-width: min-content;
+    box-sizing: content-box;
+    padding-right: theme('spacing.2');
+  }
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    pointer-events: none;
+    background: linear-gradient(to left, theme('colors.gray.800'), transparent 6rem);
+  }
+
+  .filter:not(:hover) & {
+    overflow: hidden;
+  }
+  .filter:hover &::after {
+    opacity: 0;
+  }
+}
 </style>
 
 <style lang="postcss">

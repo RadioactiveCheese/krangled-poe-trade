@@ -1,10 +1,10 @@
 {
   "name": "krangled-poe-trade",
   "productName": "Krangled PoE Trade",
-  "version": "3.29.210",
+  "version": "3.30.208",
   "private": true,
   "scripts": {
-    "test": "node --test build/game-profile.test.mjs",
+    "test": "node --test build/*.test.mjs",
     "dev": "node build/script.mjs",
     "build": "tsc --noEmit && tsc --noEmit -p ../poe2/main && node build/script.mjs --prod",
     "package": "electron-builder build",

@@ -2,6 +2,7 @@ import child_process from 'child_process'
 import electron from 'electron'
 import esbuild from 'esbuild'
 import path from 'node:path'
+import { electronDevArgs } from './electron-dev-args.mjs'
 
 const isDev = !process.argv.includes('--prod')
 
@@ -14,7 +15,7 @@ const electronRunner = (() => {
       if (handle) handle.kill()
       const env = { ...process.env }
       delete env.ELECTRON_RUN_AS_NODE
-      handle = child_process.spawn(electron, ['.', ...process.argv.slice(2)], {
+      handle = child_process.spawn(electron, [...electronDevArgs(), ...process.argv.slice(2)], {
         stdio: 'inherit', env
       })
     }

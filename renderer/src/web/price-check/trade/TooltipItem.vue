@@ -69,7 +69,7 @@
               </div>
             </template>
           </div>
-          <div v-else-if="section.content?.length">
+          <div v-else-if="section.content?.length" :class="section.key === 'additionalProps' && $style.additionalProps">
             <div
               v-for="({ line, veiledArt, bandStyle, bandIcon }, lineIndex) in section.content"
               :key="`${line.text}-${lineIndex}`"
@@ -248,8 +248,9 @@ const sections = computed(() => {
         display.veiledMods
       ].flatMap(group => group ?? [])
     },
-    // One section for all tags, so no separator lands between them.
+    { key: 'additionalProps', content: display.additionalProps },
     { key: 'pseudoMods', content: display.pseudoMods },
+    // One section for all tags, so no separator lands between them.
     { key: 'itemTags', content: display.itemTags }
   ]
   return result.map(({ key, content }) => ({ key, content: content?.map(toDisplayRow) }))
@@ -458,5 +459,6 @@ function veiledArt (line: DisplayItemLine): string | undefined {
 .number-color-13 { @apply text-gray-500; }
 .number-color-14 { @apply text-purple-300; }
 .number-color-15 { @apply text-pink-200; }
+.additionalProps .number-color-15 { @apply text-gray-500; }
 .number-color-25 { @apply text-poe-augmented; }
 </style>

@@ -1,17 +1,17 @@
 import type { ItemFilters } from './interfaces'
 import { ParsedItem, ItemCategory, ItemRarity } from '@/parser'
-import { MAGIC_ONLY_OR_UNIQUE_ITEM, CONSUMABLE_CRAFTABLE_ITEM } from '@/parser/meta'
+import { MAGIC_ONLY_OR_UNIQUE_ITEM, CONSUMABLE_CRAFTABLE_ITEM, ACCESSORY } from '@/parser/meta'
+import { getPropQuality } from '@/parser/calc-q20'
 import { tradeTag } from '../trade/common'
 import { ModifierType } from '@/parser/modifiers'
 import { BaseType, ITEM_BY_REF } from '@/assets/data'
 import { CATEGORY_TO_TRADE_ID } from '../trade/pathofexile-trade'
 import { PERMANENT_SC } from '../../background/Leagues'
 
-export const SPECIAL_SUPPORT_GEM = ['Empower Support', 'Enlighten Support', 'Enhance Support']
-
-interface CreateOptions {
+export interface CreateOptions {
   league: string
-  currency: string | undefined
+  merchantOnly?: boolean
+  currency?: string | null
   collapseListings: 'app' | 'api'
   activateStockFilter: boolean
   exact: boolean
@@ -27,12 +27,12 @@ export function createFilters (
     trade: {
       offline: false,
       onlineInLeague: false,
-      merchantOnly:
+      merchantOnly: (opts.merchantOnly ?? true) &&
         // these are Divination Cards, and some items at start of league
         // that are on Currency Exchange but was not added to Bulk section of site yet
         !(item.info.exchangeable && !item.info.tradeTag),
-      listed: undefined,
-      currency: opts.currency,
+      listed: null,
+      currency: opts.currency ?? null,
       league: opts.league,
       collapseListings: opts.collapseListings,
       collapseMerchant: false
@@ -43,7 +43,7 @@ export function createFilters (
     (!item.info.craftable || CONSUMABLE_CRAFTABLE_ITEM.has(item.category!)) &&
     item.rarity !== ItemRarity.Unique
   ) {
-    if (!opts.currency) {
+    if (opts.currency === undefined) {
       filters.trade.currency = 'chaos_divine'
     }
     if (item.info.refName !== 'Mercenary Warrant') {
@@ -117,6 +117,40 @@ export function createFilters (
     }
     return filters
   }
+  if (item.info.refName === 'Inscribed Ultimatum') {
+    filters.searchExact = {
+      baseType: item.info.name,
+      baseTypeTrade: t(opts, item.info)
+    }
+    if (item.areaLevel) {
+      // Area level sets the trial's difficulty, not its value, so it starts unchecked.
+      filters.areaLevel = {
+        value: item.areaLevel,
+        max: item.areaLevel,
+        disabled: true
+      }
+    }
+    if (item.ultimatum) {
+      const { challenge, challengeText, reward, rewardText, rewardUnique, sacrifice, sacrificeText, sacrificeQuantity } = item.ultimatum
+      const doubles = reward === 'DoubleCurrency' || reward === 'DoubleDivCards'
+      filters.ultimatum = {
+        challenge: challenge && { value: challenge, text: challengeText, disabled: true },
+        reward: reward && {
+          value: reward,
+          text: rewardText,
+          uniqueTrade: rewardUnique && t(opts, rewardUnique),
+          disabled: false
+        },
+        sacrifice: sacrifice && {
+          nameTrade: t(opts, sacrifice),
+          text: doubles ? sacrificeText.replace(/ x\d+$/, '') : sacrificeText,
+          disabled: false
+        },
+        quantity: doubles ? { value: sacrificeQuantity, max: sacrificeQuantity, disabled: false } : undefined
+      }
+    }
+    return filters
+  }
   if (item.info.refName === 'Scrying Orb') {
     filters.discriminator = {
       trade: item.info.tradeDisc!
@@ -167,11 +201,23 @@ export function createFilters (
   }
 
   if (item.category === ItemCategory.Map) {
-    if (item.rarity === ItemRarity.Unique && item.info.unique) {
+    if (item.info.area?.blighted) {
+      filters.searchExact = {
+        baseType: item.info.name,
+        baseTypeTrade: t(opts, ITEM_BY_REF('ITEM', 'Map')![0]),
+        discriminatorTrade: 'map',
+        sub: {
+          baseType: item.mapArea!.name,
+          baseTypeTrade: item.mapArea!.tradeDisc!,
+          discriminatorTrade: item.info.tradeDisc!,
+          disabled: false
+        }
+      }
+    } else if (item.rarity === ItemRarity.Unique && item.info.unique) {
       filters.searchExact = {
         name: item.info.name,
         nameTrade: t(opts, item.info),
-        baseTypeTrade: t(opts, ITEM_BY_REF('ITEM', item.info.unique.base)![0])
+        baseTypeTrade: t(opts, item.uniqueBase ?? ITEM_BY_REF('ITEM', item.info.unique.base)![0])
       }
     } else {
       filters.searchExact = {
@@ -180,12 +226,16 @@ export function createFilters (
       }
     }
 
-    if (item.info.refName === 'Map' || item.info.unique?.base === 'Map') {
+    if (item.info.refName === 'Map' || (item.uniqueBase?.refName ?? item.info.unique?.base) === 'Map') {
       filters.searchExact.discriminatorTrade = 'map'
     }
 
-    if (item.mapBlighted) {
-      filters.mapBlighted = { value: item.mapBlighted }
+    if (item.info.refName === 'Blighted Map') {
+      filters.mapBlighted = { value: 'Blighted' }
+    } else if (item.info.refName === 'Blight-ravaged Map') {
+      filters.mapBlighted = { value: 'Blight-ravaged' }
+    } else if (item.info.refName === 'Map') {
+      filters.mapBlighted = { value: false }
     }
 
     if (item.mapCompletionReward) {
@@ -228,7 +278,7 @@ export function createFilters (
     filters.searchExact = {
       name: item.info.name,
       nameTrade: t(opts, item.info),
-      baseTypeTrade: t(opts, ITEM_BY_REF('ITEM', item.info.unique.base)![0])
+      baseTypeTrade: t(opts, item.uniqueBase ?? ITEM_BY_REF('ITEM', item.info.unique.base)![0])
     }
   } else if (item.category === ItemCategory.Chart) {
     filters.searchRelaxed = {
@@ -270,12 +320,12 @@ export function createFilters (
       if (
         item.category === ItemCategory.ClusterJewel ||
         item.category === ItemCategory.Idol ||
-        item.category === ItemCategory.Graft
+        item.category === ItemCategory.Graft ||
+        item.category === ItemCategory.Viscera
       ) {
         disabled = true
       } else if (
         item.category === ItemCategory.SanctumRelic ||
-        item.category === ItemCategory.Charm ||
         item.category === ItemCategory.HeistContract
       ) {
         disabled = false
@@ -287,17 +337,18 @@ export function createFilters (
     }
   }
 
-  if (item.sentinelCharge != null) {
-    filters.sentinelCharge = {
-      value: item.sentinelCharge,
-      disabled: false
-    }
+  if (item.category === ItemCategory.Viscera && item.visceraName) {
+    filters.searchExact.baseType = item.visceraName
   }
 
-  if (item.quality && item.quality >= 20) {
+  if (ACCESSORY.has(item.category!) && !item.quality) {
+    filters.notCatalysed = { disabled: false }
+  }
+
+  if (item.quality && item.quality >= 20 && !ACCESSORY.has(item.category!)) {
     if (
       item.category === ItemCategory.Flask || item.category === ItemCategory.Tincture ||
-      opts.exact // for Weapons & Armour
+      getPropQuality(item) === 0 || opts.exact // for Weapons & Armour
     ) {
       filters.quality = {
         value: item.quality,
@@ -320,7 +371,8 @@ export function createFilters (
 
   if (!item.isUnmodifiable && (item.info.craftable || item.rarity === ItemRarity.Unique)) {
     filters.corrupted = {
-      value: item.isCorrupted,
+      value: Boolean(item.isCorrupted),
+      twice: Boolean(item.isCorrupted?.twice),
       exact: forAdornedJewel
     }
   }
@@ -398,6 +450,7 @@ export function createFilters (
       item.category !== ItemCategory.SanctumRelic &&
       item.category !== ItemCategory.Charm &&
       item.category !== ItemCategory.Idol &&
+      item.category !== ItemCategory.Viscera &&
       item.info.refName !== 'Expedition Logbook'
     ) {
       if (item.category === ItemCategory.ClusterJewel) {
@@ -508,7 +561,10 @@ function createGemFilters (
 
   if (item.vaalGem) {
     filters.searchExact.sub = {
-      baseType: item.vaalGem.name,
+      // "Vaal Spark (Spark of the Nova)": the Vaal name alone reads like the plain Vaal gem
+      baseType: item.info.gem!.transfigured
+        ? `${item.vaalGem.name} (${item.info.name})`
+        : item.vaalGem.name,
       baseTypeTrade: t(opts, item.vaalGem),
       discriminatorTrade: item.info.tradeDisc,
       disabled: false
@@ -516,7 +572,8 @@ function createGemFilters (
   }
 
   filters.corrupted = {
-    value: item.isCorrupted
+    value: Boolean(item.isCorrupted),
+    twice: Boolean(item.isCorrupted?.twice)
   }
 
   if (!item.imbuedGem && item.isCorrupted && item.gemLevel! >= 20) {
