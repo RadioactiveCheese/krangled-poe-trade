@@ -36,6 +36,7 @@ export const useTradeData = createGlobalState(() => {
   const error = shallowRef<string | null>(null);
   // ref data - nameplates are always REF
   const itemData = shallowRef<Set<string>>(new Set([]));
+  const trapBases = shallowRef(new Set<string>());
   // translated data
   const statDataSet = shallowRef<Set<string>>(new Set([]));
   const statData = shallowRef<Map<string, { [type: string]: string[] }>>(
@@ -112,15 +113,19 @@ export const useTradeData = createGlobalState(() => {
     const tradeItemsProcessingTime = performance.now();
 
     const rawItemData = JSON.parse(resText) as {
-      result: Array<{ entries: TradeItem[] }>;
+      result: Array<{ id: string; entries: TradeItem[] }>;
     };
 
     const outItemData = new Set<string>();
+    const traps = new Set<string>();
 
     for (const category of rawItemData.result) {
       for (const { type, text } of category.entries) {
         if (type) {
           outItemData.add(type);
+          // The items endpoint groups equipment by family, without filter IDs.
+          // Restrict this to weapons: many skill gems also end in " Trap".
+          if (category.id === "weapon" && type.endsWith(" Trap")) traps.add(type);
         }
         if (text) {
           outItemData.add(text);
@@ -133,7 +138,7 @@ export const useTradeData = createGlobalState(() => {
       end: performance.now(),
     });
 
-    return outItemData;
+    return { names: outItemData, traps };
   }
 
   async function load(force: boolean = false) {
@@ -150,16 +155,13 @@ export const useTradeData = createGlobalState(() => {
     const controller = new AbortController();
     downloadController = controller;
 
-    let foundItems: number = 0;
-    let foundStats: number = 0;
-
     try {
       performance.mark("trade-data-load-start");
       isLoading.value = true;
       error.value = null;
 
       // grab the data
-      const [outItemData, outStatTuple] = await Promise.all([
+      const [{ names: outItemData, traps }, outStatTuple] = await Promise.all([
         loadItemData(controller.signal),
         loadStatData(controller.signal),
       ]);
@@ -168,29 +170,39 @@ export const useTradeData = createGlobalState(() => {
         throw new Error("Trade metadata was empty; keeping the previous dataset");
       }
 
-      foundItems = outItemData.size - itemData.value.size;
-      foundStats = outStatTuple[1].size - statDataSet.value.size;
-      // Counts can stay unchanged when entries are renamed or removed.
-      // Replace the complete validated snapshot, including its text lookup.
+      // The reload UI offers Retry when it finds new matches. Count additions
+      // and renamed entries even when other entries disappeared in this update.
+      let foundItems = 0;
+      for (const name of outItemData) {
+        if (!itemData.value.has(name) || (traps.has(name) && !trapBases.value.has(name))) {
+          foundItems++;
+        }
+      }
+      let foundStats = 0;
+      for (const [text, groups] of outStatTuple[0]) {
+        const previous = statData.value.get(text);
+        for (const [group, ids] of Object.entries(groups)) {
+          for (const id of ids) {
+            if (!previous?.[group]?.includes(id)) foundStats++;
+          }
+        }
+      }
+
       itemData.value = outItemData;
+      trapBases.value = traps;
       statData.value = outStatTuple[0];
       statDataSet.value = outStatTuple[1];
 
       lastUpdateTime = Date.now();
+      return { foundItems, foundStats };
     } catch (e) {
       if (controller.signal.aborted) return;
       console.warn(e);
       error.value = (e as Error).message;
     } finally {
       if (downloadController === controller) isLoading.value = false;
+      performance.mark("trade-data-load-end");
     }
-    performance.mark("trade-data-load-end");
-
-    // give caller some data if they want it
-    return {
-      foundItems,
-      foundStats,
-    };
   }
 
   function expressInterest() {
@@ -207,6 +219,7 @@ export const useTradeData = createGlobalState(() => {
     error,
     expressInterest,
     tradeItemData: readonly(itemData),
+    trapBases: readonly(trapBases),
     tradeStatData: readonly(statData),
     tradeStatDataSet: readonly(statDataSet),
     load,

@@ -13,7 +13,9 @@ export default function verifyGames (context) {
   ]
   for (const prefix of ['', 'poe2/']) {
     required.push(`${prefix}themes/default.css`, `${prefix}themes/vaal-corruption.css`, `${prefix}images/item-display/runic-rare-double-left.png`)
-    for (const language of ['en', 'ru', 'cmn-Hant', 'ko']) {
+    const languages = ['en', 'ru', 'cmn-Hant', 'ko']
+    if (prefix === 'poe2/') languages.push('de', 'es', 'fr', 'ja', 'pt', 'th')
+    for (const language of languages) {
       for (const name of ['items.ndjson', 'stats.ndjson', 'items-name.index.bin', 'items-ref.index.bin', 'stats-matcher.index.bin', 'stats-ref.index.bin']) {
         required.push(`${prefix}data/${language}/${name}`)
       }

@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
+import { setupTests } from "@specs/vitest.setup";
+import { init, TRADE_ITEM_BY_REF } from "@/assets/data";
+import { ItemCategory } from "@/parser";
 import { Host } from "@/web/background/IPC";
 import { useTradeData } from "@/web/background/TradeData";
 
@@ -17,6 +20,17 @@ describe("PoE 2 authoritative metadata", () => {
     vi.mocked(Host.proxy).mockImplementation(async (url) => new Response(
       JSON.stringify(String(url).endsWith("/items") ? items : stats), { status },
     ));
+  });
+
+  it("recovers trade-only bases after startup without a working API", async () => {
+    setupTests();
+    status = 503;
+    await init("en");
+    expect(TRADE_ITEM_BY_REF({ name: "Basket Trap" })).toBeUndefined();
+    status = 200;
+    await useTradeData().load(true);
+    expect(TRADE_ITEM_BY_REF({ name: "Basket Trap" })?.[0].craftable?.category)
+      .toBe(ItemCategory.Trap);
   });
 
   it("indexes every item and stat in the complete official snapshot", async () => {
@@ -44,7 +58,7 @@ describe("PoE 2 authoritative metadata", () => {
     await data.load(true);
     items = { result: [{ entries: [{ type: "New base" }] }] };
     stats = { result: [{ id: "explicit", entries: [{ id: "explicit.same", text: "Renamed stat" }] }] };
-    await data.load(true);
+    expect(await data.load(true)).toEqual({ foundItems: 1, foundStats: 1 });
     expect([...data.tradeItemData.value]).toEqual(["New base"]);
     expect(data.tradeStatData.value.has("Old stat")).toBe(false);
     expect(data.tradeStatData.value.get("Renamed stat")?.explicit).toEqual(["explicit.same"]);
@@ -60,13 +74,23 @@ describe("PoE 2 authoritative metadata", () => {
     expect([...data.tradeStatDataSet.value]).toEqual(["explicit.a", "explicit.b"]);
   });
 
+  it("updates trap categories on same-size refreshes without matching gem names", async () => {
+    const data = useTradeData();
+    items = { result: [{ id: "weapon", entries: [{ type: "Basket Trap" }] }] };
+    await data.load(true);
+    expect([...data.trapBases.value]).toEqual(["Basket Trap"]);
+    items = { result: [{ id: "gem", entries: [{ type: "Fire Trap" }] }] };
+    await data.load(true);
+    expect(data.trapBases.value.size).toBe(0);
+  });
+
   it("keeps the last good snapshot on HTTP errors or empty responses", async () => {
     const data = useTradeData();
     await data.load(true);
     const previousItems = [...data.tradeItemData.value];
     const previousStats = [...data.tradeStatDataSet.value];
     status = 503;
-    await data.load(true);
+    expect(await data.load(true)).toBeUndefined();
     expect(data.error.value).toContain("503");
     status = 200;
     items = { result: [] };

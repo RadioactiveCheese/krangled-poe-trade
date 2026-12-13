@@ -20,7 +20,7 @@ const snapshots = Object.fromEntries(await Promise.all(kinds.map(async kind =>
   [kind, JSON.parse(await fs.readFile(path.join(fixtureDir, `${kind}.json`), 'utf8'))]
 )))
 const ndjson = async name => (await fs.readFile(path.join(root, `public/data/en/${name}.ndjson`), 'utf8')).trim().split('\n').map(JSON.parse)
-const localStats = await ndjson('stats')
+const localStats = (await ndjson('stats')).flatMap(row => row.stats ?? [row])
 const localItems = await ndjson('items')
 const officialStats = new Set(snapshots.stats.result.flatMap(group => group.entries.map(entry => entry.id)))
 const localStatIds = new Set(localStats.flatMap(stat => Object.values(stat.trade?.ids ?? {}).flat()))

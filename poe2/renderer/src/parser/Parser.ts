@@ -47,9 +47,7 @@ import { useAugment } from "@/web/price-check/item-editor/augment";
 import { avg, combinations } from "./utils";
 
 type SectionParseResult =
-  | "SECTION_PARSED"
-  | "SECTION_SKIPPED"
-  | "PARSER_SKIPPED";
+  "SECTION_PARSED" | "SECTION_SKIPPED" | "PARSER_SKIPPED";
 
 type ParserFn = (section: string[], item: ParserState) => SectionParseResult;
 type VirtualParserFn = (item: ParserState) => Result<never, string> | void;
@@ -231,6 +229,8 @@ export function parseClipboard(clipboard: string): Result<ParsedItem, string> {
 
 function itemTextToSections(text: string) {
   performance.mark("itemTextToSections");
+  const ZWSP = "\u200b"; // gem icons representation in copied text
+  text = text.replaceAll(ZWSP, "");
   const lines = text.split(/\r?\n/);
   if (lines[lines.length - 1] === "") {
     lines.pop();
@@ -348,17 +348,24 @@ function findInDatabase(item: ParserState) {
     }
   }
 
-  if (info[0].unique) {
-    const uniqueInfo = info.filter(
-      (info) => info.unique!.base === item.baseType,
-    );
-    if (uniqueInfo?.length) {
-      info = uniqueInfo;
-    } else if (item.baseType) {
-      const baseInfo = ITEM_BY_TRANSLATED("ITEM", item.baseType);
-      if (baseInfo?.length) {
-        info = info.filter((info) => info.unique!.base === baseInfo[0].refName);
-      }
+  if (info[0].unique && item.baseType) {
+    // A known unique can move to a new base while legacy variants remain.
+    // Match the copied base first, then check the complete pair against trade.
+    const base =
+      ITEM_BY_REF("ITEM", item.baseType)?.[0] ??
+      ITEM_BY_TRANSLATED("ITEM", item.baseType)?.[0];
+    const baseRef = base?.refName ?? item.baseType;
+    const variants = info.filter((entry) => entry.unique?.base === baseRef);
+    if (variants.length) {
+      info = variants;
+    } else {
+      const match = TRADE_ITEM_BY_REF({
+        name: info[0].refName,
+        baseType: baseRef,
+        rarity: ItemRarity.Unique,
+      });
+      if (!match) return err("item.unknown");
+      info = [{ ...match[0], name: info[0].name, icon: info[0].icon }];
     }
   }
   item.infoVariants = info;
@@ -372,10 +379,9 @@ function findInDatabase(item: ParserState) {
     if (item.info.craftable) {
       item.category = item.info.craftable.category;
     } else if (item.info.unique) {
-      item.category = ITEM_BY_REF(
-        "ITEM",
-        item.info.unique.base,
-      )![0].craftable!.category;
+      item.category =
+        ITEM_BY_REF("ITEM", item.info.unique.base)?.[0]?.craftable?.category ??
+        ItemCategory.Unknown;
     }
   }
 }
@@ -585,7 +591,6 @@ function parseNamePlate(section: string[]) {
     name,
     baseType,
     isUnidentified: false,
-    isCorrupted: false,
     newMods: [],
     statsByType: [],
     unknownModifiers: [],
@@ -665,14 +670,14 @@ function parseInfluence(section: string[], item: ParsedItem) {
 // #region Small Sections
 function parseCorrupted(section: string[], item: ParsedItem) {
   performance.mark("parseCorrupted");
-  if (
-    section[0].trim() === _$.CORRUPTED ||
-    section[0].trim() === _$.DOUBLE_CORRUPTED
-  ) {
-    item.isCorrupted = true;
+  if (section[0].trim() === _$.CORRUPTED) {
+    item.isCorrupted = {};
+    return "SECTION_PARSED";
+  } else if (section[0].trim() === _$.DOUBLE_CORRUPTED) {
+    item.isCorrupted = { twice: true };
     return "SECTION_PARSED";
   } else if (section[0] === _$.UNMODIFIABLE) {
-    item.isCorrupted = true;
+    item.isCorrupted = {};
     item.isUnmodifiable = true;
     return "SECTION_PARSED";
   }
@@ -855,6 +860,7 @@ function parseAugmentSockets(section: string[], item: ParsedItem) {
       item.augmentSockets = {
         empty: 0,
         current,
+        available: current,
         normal: categoryMax,
         augments: Array(current).fill(null),
       };
@@ -862,6 +868,7 @@ function parseAugmentSockets(section: string[], item: ParsedItem) {
       item.augmentSockets = {
         empty: 0,
         current,
+        available: current,
         normal: categoryMax,
         augments: Array(categoryMax > current ? categoryMax : current).fill(
           null,
@@ -876,6 +883,7 @@ function parseAugmentSockets(section: string[], item: ParsedItem) {
     item.augmentSockets = {
       empty: categoryMax,
       current: 0,
+      available: 0,
       normal: categoryMax,
       augments: Array(categoryMax).fill(null),
     };
@@ -1333,7 +1341,7 @@ function applyAugmentSockets(item: ParsedItem) {
       .filter((f) => f.length)
       .toSorted((a, b) => b.length - a.length);
     const augs: BaseType[][] = [];
-    for (let i = 0; i < statCombinations.length; ) {
+    for (let i = 0; i < statCombinations.length;) {
       const foundAugs = determineAugments(augmentMods[0], statCombinations[i]);
       if (foundAugs.length) {
         augs.push(foundAugs);
@@ -1380,6 +1388,9 @@ function applyAugmentSockets(item: ParsedItem) {
       (augment) => augment === null,
     ).length;
     item.augmentSockets.augments = augments;
+    item.augmentSockets.available = augments.filter(
+      (aug) => aug == null || !aug.socketBound,
+    ).length;
   }
 
   if (
@@ -1861,15 +1872,11 @@ export function parseStatsFromMod(
   const statIterator = linesToStatStrings(lines);
   let stat = statIterator.next();
   while (!stat.done) {
-    if (item.info.refName === "From Nothing") {
-      stat.value.string = stat.value.string.replace("()", "");
-    }
-
-    const parsedStat = tryParseTranslation(
-      stat.value,
-      modifier.info.type,
-      item.category,
-    );
+    const parsedStat = tryParseTranslation(stat.value, modifier.info.type, {
+      itemCategory: item.category,
+      itemRarity: item.rarity,
+      refName: item.info.refName,
+    });
 
     // fully skip builtin skills
     if (
@@ -1965,7 +1972,7 @@ function calcBasePercentile(item: ParsedItem) {
   performance.mark("calcBasePercentile");
   // use ref since we have ref from unique.base
   const info = item.info.unique
-    ? ITEM_BY_REF("ITEM", item.info.unique.base)![0].armour
+    ? ITEM_BY_REF("ITEM", item.info.unique.base)?.[0]?.armour
     : item.info.armour;
   if (!info) return;
 
@@ -2067,6 +2074,10 @@ export function getMaxSockets(item: ParsedItem) {
     case ItemCategory.Wand:
     case ItemCategory.Buckler:
     case ItemCategory.Sceptre:
+    case ItemCategory.Trap:
+    case ItemCategory.TowerShield:
+    case ItemCategory.Targe:
+    case ItemCategory.CrestShield:
       return 1;
     default:
       return 0;
@@ -2084,6 +2095,9 @@ export function isArmourOrWeaponOrCaster(
     case ItemCategory.Shield:
     case ItemCategory.Focus:
     case ItemCategory.Buckler:
+    case ItemCategory.TowerShield:
+    case ItemCategory.Targe:
+    case ItemCategory.CrestShield:
       return "armour";
     case ItemCategory.OneHandedAxe:
     case ItemCategory.OneHandedMace:
@@ -2101,6 +2115,7 @@ export function isArmourOrWeaponOrCaster(
     case ItemCategory.Spear:
     case ItemCategory.Flail:
     case ItemCategory.Talisman:
+    case ItemCategory.Trap:
       return "weapon";
     case ItemCategory.Wand:
     case ItemCategory.Staff:

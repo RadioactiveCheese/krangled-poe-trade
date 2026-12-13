@@ -1,6 +1,6 @@
 # PoE 2 integration
 
-The PoE 2 runtime is imported from [Kvan7/Exiled-Exchange-2](https://github.com/Kvan7/Exiled-Exchange-2), master commit `cca30662bf31eaf38bd711e2ec1a6b899a06c40e` (v0.16.3), inspected on 2026-09-07. Its MIT license is retained here and included in packaged applications.
+The PoE 2 runtime is imported from [Kvan7/Exiled-Exchange-2](https://github.com/Kvan7/Exiled-Exchange-2), [v0.16.5](https://github.com/Kvan7/Exiled-Exchange-2/releases/tag/v0.16.5) at `ea5ef6ea9db83d4248b4e77a8c8f4f6b91f505b5`, integrated on 2026-12-12. Its MIT license is retained here and included in packaged applications.
 
 Krangled ships one installer and updater. It detects the running game at startup and follows the focused game automatically. Each game retains its own keybinds and settings. Switching game focus restarts the overlay with the matching profile; focusing the overlay or another application keeps the current profile. With neither game running, `game.json` supplies the last detected game as a startup hint (PoE 1 on a fresh installation).
 
@@ -22,7 +22,7 @@ npm run build --prefix poe2/renderer
 npm run build --prefix main
 ```
 
-Tests generate data indexes. If building without running tests first, run `npm run make-index-files` in both renderer directories. For development, run `npm run dev` in `renderer` (port 5173), `poe2/renderer` (port 5174), and `main`. Only the selected game's renderer connects to the native host. Close the other game's browser tab before switching while using the development server.
+PoE 2 generates its indexes automatically during Vite builds and tests for all ten locales. If building PoE 1 without running tests first, run `npm run make-index-files --prefix renderer`. For development, run `npm run dev` in `renderer` (port 5173), `poe2/renderer` (port 5174), and `main`. Only the selected game's renderer connects to the native host. Close the other game's browser tab before switching while using the development server.
 
 `main/build/script.mjs` builds a launcher and both native hosts with Krangled's shared dependency versions. Packaging includes both renderers, hosts and the upstream license. PoE 2 host type resolution refers to `main/node_modules`; it does not require another native dependency installation.
 
@@ -32,6 +32,8 @@ Tests generate data indexes. If building without running tests first, run `npm r
 - Separate PoE 2 config, upload, OCR and library paths.
 - Native host uses Krangled's dependencies; the optional upstream development extension installer is omitted.
 - PoE 2 live metadata refresh accepts additions, removals and renames even when entry counts do not grow. HTTP errors and empty responses preserve the last good snapshot; superseded requests cannot overwrite it.
+- The parser matches a unique against its copied base, including legacy variants. If a variant is missing locally, it checks the exact pair in TradeData. A missing translation uses the English base in the query. New trap bases come from the official weapon group, keeping similarly named gems separate.
+- The English reference names for Byrnabas, The Road Warrior and Splinter of Lorrata match trade across all ten locales. Keep these corrections when refreshing localized data.
 - Eleven legacy PoE 1 category mappings absent from the authoritative PoE 2 API are removed.
 - Imported campaign-log tests handle CRLF fixtures and assert timestamps in local time.
 
@@ -50,9 +52,11 @@ The PoE 2 Vite build includes shared presentation assets automatically.
 
 ## Authoritative metadata audit
 
-The complete `/api/trade2/data/{filters,items,stats,static}` responses were fetched from `www.pathofexile.com` on 2026-09-07 and saved under `renderer/specs/data`. `metadata-audit.json` compares every official category, item name, stat ID and bulk tag with the bundled English mappings, including missing and obsolete entries.
+The complete `/api/trade2/data/{filters,items,stats,static}` responses were fetched from `www.pathofexile.com` on 2026-12-12 and saved under `renderer/specs/data`. `metadata-audit.json` compares every official category, item name, stat ID and bulk tag with the bundled English mappings, including missing and obsolete entries.
 
-The snapshot has 63 categories, 3,900 distinct item names, 8,216 stat IDs and 772 bulk tags. Localized parsing data is intentionally supplemented by EE2's runtime TradeData fallback; missing local stat IDs do not mean those IDs are absent from the runtime metadata. The tests verify every official item and stat enters that fallback and cover same-count renames and one-sided additions. Category coverage records broad and exact-name/bulk families explicitly so additions and renames are reviewable.
+The snapshot has 64 categories, 4,308 distinct item names, 9,032 stat IDs and 648 distinct static IDs. The audit reads individual stats and grouped stats. It reports literal ID differences, including local parent stats whose official entries have an option suffix. The runtime augments bundled data with the trade API. Broad categories and families handled by exact name or bulk ID appear separately in the audit.
+
+Tests use the saved responses to check the runtime lookup tables and the final search requests. They cover 791 named unique equipment variants (excluding API placeholders), all 22 trap bases, Rune of Liberation's bulk ID, Projected Mirage, same-size renames and recovery after a failed initial load.
 
 To refresh and review the audit:
 
