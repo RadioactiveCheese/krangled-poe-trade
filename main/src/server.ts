@@ -8,6 +8,7 @@ import { app } from 'electron'
 import { IpcEvent, IpcEventPayload, HostState } from '../../ipc/types'
 import { ConfigStore } from './host-files/ConfigStore'
 import { addThemeRoutes } from './theme-routes'
+import { isSameOrigin } from './same-origin'
 import { addFileUploadRoutes } from './host-files/file-uploads'
 import type { AppUpdater } from './AppUpdater'
 import type { Logger } from './RemoteLogger'
@@ -68,7 +69,7 @@ export const eventPipe = {
 }
 
 server.on('upgrade', (req, socket, head) => {
-  if (req.url !== '/events') {
+  if (req.url !== '/events' || !isSameOrigin(req)) {
     return req.destroy()
   }
   websocketServer.handleUpgrade(req, socket, head, (ws) => {

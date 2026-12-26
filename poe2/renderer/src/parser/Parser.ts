@@ -384,10 +384,18 @@ function findInDatabase(item: ParserState) {
       item.category = item.info.craftable.category;
     } else if (item.info.unique) {
       item.category =
-        ITEM_BY_REF("ITEM", item.info.unique.base)?.[0]?.craftable?.category ??
-        ItemCategory.Unknown;
+        baseCategory(item.info.unique.base) ?? ItemCategory.Unknown;
     }
   }
+}
+
+function baseCategory(refName: string): ItemCategory | undefined {
+  // some upgraded bases have no entry of their own, unlike the original base
+  const original = refName.replace(/^Rune(?:mastered|forged) /, "");
+  return (
+    ITEM_BY_REF("ITEM", refName)?.[0]?.craftable?.category ??
+    ITEM_BY_REF("ITEM", original)?.[0]?.craftable?.category
+  );
 }
 
 function parseMap(section: string[], item: ParsedItem) {

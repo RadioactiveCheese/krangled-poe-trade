@@ -12,6 +12,7 @@ import type { AppUpdater } from "./AppUpdater";
 import type { Logger } from "./RemoteLogger";
 
 import { addThemeRoutes } from "../../../main/src/theme-routes";
+import { isSameOrigin } from "../../../main/src/same-origin";
 import { ThemeStore } from "../../../main/src/host-files/ThemeStore";
 
 export const server = createServer();
@@ -84,7 +85,7 @@ export const eventPipe = {
 };
 
 server.on("upgrade", (req, socket, head) => {
-  if (req.url !== "/events") {
+  if (req.url !== "/events" || !isSameOrigin(req)) {
     return req.destroy();
   }
   websocketServer.handleUpgrade(req, socket, head, (ws) => {

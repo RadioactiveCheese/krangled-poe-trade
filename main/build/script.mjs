@@ -22,6 +22,21 @@ const electronRunner = (() => {
   }
 })()
 
+// Both games' hosts share one Electron process, so either one restarts it.
+let restartOnBuild = false
+let restartTimer
+const devPlugins = (isDev) ? [{
+  name: 'electron-runner',
+  setup (build) {
+    build.onEnd((result) => {
+      if (!restartOnBuild || result.errors.length) return
+      // a change in shared code rebuilds both
+      clearTimeout(restartTimer)
+      restartTimer = setTimeout(() => electronRunner.restart(), 200)
+    })
+  }
+}] : []
+
 const visionBuild = await esbuild.build({
   entryPoints: ['src/vision/link-worker.ts'],
   bundle: true,
@@ -59,7 +74,8 @@ const poe2Context = await esbuild.context({
   define: {
     'process.env.STATIC': isDev ? '"../../build/icons"' : '".."',
     'process.env.VITE_DEV_SERVER_URL': isDev ? '"http://localhost:5174"' : 'null'
-  }
+  },
+  plugins: devPlugins
 })
 await poe2Context.rebuild()
 
@@ -74,17 +90,12 @@ const mainContext = await esbuild.context({
     'process.env.STATIC': (isDev) ? '"../build/icons"' : '"."',
     'process.env.VITE_DEV_SERVER_URL': (isDev) ? '"http://localhost:5173"' : 'null'
   },
-  plugins: (isDev) ? [{
-    name: 'electron-runner',
-    setup (build) {
-      build.onEnd((result) => {
-        if (!result.errors.length) electronRunner.restart()
-      })
-    }
-  }] : []
+  plugins: devPlugins
 })
 
 if (isDev) {
+  await mainContext.rebuild()
+  restartOnBuild = true
   await poe2Context.watch()
   await mainContext.watch()
 } else {

@@ -2,12 +2,15 @@ import path from "path";
 import { app } from "electron";
 import { ServerEvents } from "../server";
 import { promises as fs, existsSync } from "fs";
+import type { IpcEventPayload } from "../../../ipc/types";
 import { Logger } from "../RemoteLogger";
 
 enum FileChannel {
   Item = "item",
   ClientLog = "client-log",
 }
+
+type WriteRequest = IpcEventPayload<"CLIENT->MAIN::write-data">;
 
 export class FileWriter {
   // NOTE: not just for csv now, but keeping for back combat
@@ -19,31 +22,58 @@ export class FileWriter {
 
   private uploadsPath = this.defaultUploadsPath;
 
-  private _state: {
-    itemFile: fs.FileHandle | null;
-    clientLogFile: fs.FileHandle | null;
-  } = { itemFile: null, clientLogFile: null };
+  private files: Record<FileChannel, fs.FileHandle | null> = {
+    [FileChannel.Item]: null,
+    [FileChannel.ClientLog]: null,
+  };
 
   private _enabled = false;
 
   private _currentDateTime = 0;
 
+  /** Requests run one at a time, so a line never overtakes the file opening. */
+  private queue: Promise<void> = Promise.resolve();
+
   constructor(
     private server: ServerEvents,
     private logger: Logger,
   ) {
-    this.server.onEventAnyClient("CLIENT->MAIN::write-data", async (e) => {
+    this.server.onEventAnyClient("CLIENT->MAIN::write-data", (e) => {
       if (!this._enabled) return;
-      if (
-        e.action !== "log-item" &&
-        e.action !== "session" &&
-        e.action !== "client-log-event"
-      )
-        return;
-      if (e.action === "client-log-event") {
-        if (!this._state.clientLogFile) {
-          const filePath = path.join(this.uploadsPath, "client-log.ndjson");
-          this.openChannel(filePath, FileChannel.ClientLog, true);
+      this.enqueue(() => this.handle(e));
+    });
+  }
+
+  async restart(enabled: boolean, outputPath: string | null) {
+    this._enabled = enabled;
+    this.uploadsPath = outputPath?.length
+      ? outputPath
+      : this.defaultUploadsPath;
+  }
+
+  public flushClientLogFile() {
+    this.enqueue(async () => {
+      if (this.files[FileChannel.ClientLog]) {
+        await this.closeChannel(FileChannel.ClientLog);
+      }
+    });
+  }
+
+  private enqueue(task: () => Promise<void>) {
+    this.queue = this.queue.then(task).catch((error) => {
+      this.logger.write(`error [FileWriter] ${(error as Error).message}`);
+    });
+  }
+
+  private async handle(e: WriteRequest) {
+    switch (e.action) {
+      case "client-log-event":
+        if (!this.files[FileChannel.ClientLog]) {
+          await this.openChannel(
+            "client-log.ndjson",
+            FileChannel.ClientLog,
+            true,
+          );
         }
         if (e.data.ts < this._currentDateTime) {
           this.logger.write(
@@ -51,142 +81,67 @@ export class FileWriter {
           );
         }
         this._currentDateTime = e.data.ts;
-        this.writeLine(JSON.stringify(e.data), FileChannel.ClientLog);
-        if (e.close) {
-          this.closeChannel(FileChannel.ClientLog);
-        }
-        return;
-      }
-
-      if (e.action === "log-item") {
-        this.writeLine(e.text, FileChannel.Item);
-        return;
-      }
-      // e.action === "session"
-      if (e.start) {
-        if (!e.name || !e.header) {
+        await this.writeLine(JSON.stringify(e.data), FileChannel.ClientLog);
+        if (e.close) await this.closeChannel(FileChannel.ClientLog);
+        break;
+      case "log-item":
+        await this.writeLine(e.text, FileChannel.Item);
+        break;
+      case "session":
+        if (!e.start) {
+          await this.closeChannel(FileChannel.Item);
+        } else if (!e.name || !e.header || /[\\/:\0]/.test(e.name)) {
           this.logger.write("error [FileWriter] Invalid session start event.");
-          return;
+        } else if (await this.openChannel(e.name + ".csv", FileChannel.Item)) {
+          await this.writeLine(e.header, FileChannel.Item);
         }
-
-        await this.writeSessionStart(e.name, e.header);
-      } else {
-        this.closeChannel(FileChannel.Item);
-      }
-    });
-  }
-
-  async restart(enabled: boolean, outputPath: string | null) {
-    this._enabled = enabled;
-    this.uploadsPath = outputPath ?? this.defaultUploadsPath;
-    if (!this.uploadsPath.length) {
-      this.uploadsPath = this.defaultUploadsPath;
-    }
-  }
-
-  public flushClientLogFile() {
-    if (this._state?.clientLogFile) {
-      this.closeChannel(FileChannel.ClientLog);
-    }
-  }
-
-  private async writeSessionStart(name: string, header: string) {
-    try {
-      if (!existsSync(this.uploadsPath)) {
-        await fs.mkdir(this.uploadsPath, { recursive: true });
-      }
-      const filePath = path.join(this.uploadsPath, name + ".csv");
-      if (await this.openChannel(filePath, FileChannel.Item)) {
-        this.writeLine(header, FileChannel.Item);
-      }
-    } catch {
-      this.logger.write("error [FileWriter] Failed to create session file.");
-    }
-  }
-
-  private closeChannel(channel: FileChannel) {
-    switch (channel) {
-      case FileChannel.Item:
-        if (!this._state.itemFile) {
-          this.logger.write("error [FileWriter] Channel item already closed.");
-          return;
-        }
-        this.logger.write("info [FileWriter] Channel item closed.");
-        this._state.itemFile.close();
-        this._state.itemFile = null;
-        break;
-      case FileChannel.ClientLog:
-        if (!this._state.clientLogFile) {
-          this.logger.write(
-            "error [FileWriter] Channel client-log already closed.",
-          );
-          return;
-        }
-        this.logger.write("info [FileWriter] Channel client-log closed.");
-        this._state.clientLogFile.close();
-        this._state.clientLogFile = null;
-        break;
-
-      default:
-        this.logger.write("error [FileWriter] Invalid channel.");
         break;
     }
   }
 
-  private writeLine(line: string, channel: FileChannel) {
-    switch (channel) {
-      case FileChannel.Item:
-        if (!this._state.itemFile) {
-          this.logger.write(
-            "error [FileWriter] Unable to write to channel item, channel closed.",
-          );
-          return;
-        }
-        this._state.itemFile.write(line + "\n");
-        break;
-      case FileChannel.ClientLog:
-        if (!this._state.clientLogFile) {
-          this.logger.write(
-            "error [FileWriter] Unable to write to channel client-log, channel closed.",
-          );
-          return;
-        }
-        this._state.clientLogFile.write(line + "\n");
-        break;
-
-      default:
-        this.logger.write("error [FileWriter] Invalid channel.");
-        break;
+  private async closeChannel(channel: FileChannel) {
+    const file = this.files[channel];
+    if (!file) {
+      this.logger.write(
+        `error [FileWriter] Channel ${channel} already closed.`,
+      );
+      return;
     }
+    this.files[channel] = null;
+    await file.close();
+    this.logger.write(`info [FileWriter] Channel ${channel} closed.`);
+  }
+
+  private async writeLine(line: string, channel: FileChannel) {
+    const file = this.files[channel];
+    if (!file) {
+      this.logger.write(
+        `error [FileWriter] Unable to write to channel ${channel}, channel closed.`,
+      );
+      return;
+    }
+    await file.write(line + "\n");
   }
 
   /**
    * Opens a channel, 'w' if file doesn't exist, 'a' if it does
-   * @param filePath path to file
+   * @param filename name of a file inside the output folder
    * @param channel Which channel to open
    * @param overwrite if it should open in 'w' always
    * @returns true if a file was created, false if it already existed
    */
   private async openChannel(
-    filePath: string,
+    filename: string,
     channel: FileChannel,
     overwrite: boolean = false,
   ): Promise<boolean> {
+    await fs.mkdir(this.uploadsPath, { recursive: true });
+    const filePath = path.join(this.uploadsPath, filename);
     const mode = overwrite || !existsSync(filePath) ? "w" : "a";
 
     const file = await fs.open(filePath, mode);
-    switch (channel) {
-      case FileChannel.Item:
-        this._state.itemFile = file;
-        break;
-      case FileChannel.ClientLog:
-        this._state.clientLogFile = file;
-        break;
-
-      default:
-        this.logger.write("error [FileWriter] Invalid channel.");
-        return false;
-    }
+    await this.files[channel]?.close();
+    this.files[channel] = file;
     return mode === "w";
   }
 }

@@ -61,7 +61,8 @@ let tray: AppTray;
     console.log("Accessibility permission granted, starting app");
   }
 
-  app.on("ready", async () => {
+  // Electron may have become ready during the permission wait above
+  app.whenReady().then(async () => {
     tray = new AppTray(eventPipe);
     const logger = new Logger(eventPipe);
     const gameConfig = new GameConfig(eventPipe, logger);
