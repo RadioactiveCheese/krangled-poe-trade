@@ -1,7 +1,7 @@
 <template>
   <div class="p-2 flex flex-col h-full items-center">
     <div class="flex flex-col items-center p-2 mb-4">
-      <img class="w-12 h-12" src="/images/jeweler.png" />
+      <img class="w-12 h-12" src="/images/corrupted-jewellers-orb.png" />
       <p class="text-base">Krangled PoE Trade — Path of Exile 2</p>
       <p>
         Based on
