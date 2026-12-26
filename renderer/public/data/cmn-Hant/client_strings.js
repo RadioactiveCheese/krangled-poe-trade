@@ -72,6 +72,7 @@ export default {
   QUALITY_DIVERGENT: /^相異的 (.*)$/,
   QUALITY_PHANTASMAL: /^幻影的 (.*)$/,
   AREA_LEVEL: '地區等級: ',
+  STORED_EXPERIENCE: '已儲存經驗：',
   HEIST_WINGS_REVEALED: '已揭露側廂: ',
   HEIST_BLUEPRINT_TARGET: '劫盜目標：',
   HEIST_BLUEPRINT_ENCHANTS: '附魔裝備',
@@ -101,6 +102,8 @@ export default {
   FRACTURED_PREFIX: '已破裂 前綴',
   FRACTURED_SUFFIX: '已破裂 後綴',
   // The game's header does not say prefix or suffix here (ClientStrings ModDescriptionLineRareOnly).
+  RARE_ONLY_PREFIX: '稀有限定 前綴',
+  RARE_ONLY_SUFFIX: '稀有限定 後綴',
   RARE_ONLY_AFFIX: '稀有限定',
   UNSCALABLE_VALUE: ' — 無法使用的值',
   CORRUPTED_IMPLICIT: '已汙染固定詞綴',

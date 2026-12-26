@@ -39,6 +39,9 @@
             <th v-if="filters.quality || item.category === 'Gem'" :class="$style.tableHeading">
               <div class="px-2">{{ t(':quality') }}</div>
             </th>
+            <th v-if="item.info.refName === `Facetor's Lens`" :class="$style.tableHeading">
+              <div class="px-2">{{ t(':stored_experience') }}</div>
+            </th>
             <th :class="[$style.tableHeading, { 'w-full': !showSeller }]">
               <div class="pr-2 pl-4">
                 <span class="ml-1" style="padding-left: 0.375rem;">{{ t(':listed') }}</span>
@@ -62,6 +65,7 @@
                 :show-item-level="Boolean(filters.itemLevel)"
                 :show-gem-level="item.category === 'Gem'"
                 :show-quality="Boolean(filters.quality || item.category === 'Gem')"
+                :show-stored-experience="item.info.refName === `Facetor's Lens`"
                 :show-seller="showSeller"
                 :mercenary-expanded="expandedResultId === result.id"
                 @toggle-mercenary="toggleMercenaryDetails(result)"

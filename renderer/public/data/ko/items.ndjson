@@ -4876,3 +4876,6 @@
 {"name":"잘린 낫손","refName":"Severed Scythe-hand","namespace":"ITEM","icon":"","w":2,"h":2,"category":"Viscera"}
 {"name":"거룩한 성표","refName":"Hallowed Descry","namespace":"ITEM","icon":"","w":2,"h":2,"category":"Viscera"}
 {"name":"가시 박힌 등딱지","refName":"Spiked Carapace","namespace":"ITEM","icon":"","w":2,"h":2,"category":"Viscera"}
+{"name":"암초의 파멸","refName":"Reefbane","namespace":"UNIQUE","unique":{"base":"Fishing Rod","disenchantValue":851.24},"icon":"https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9GaXNoaW5nUm9kcy9SZWVmYmFuZSIsInciOjEsImgiOjQsInNjYWxlIjoxfV0/fb59feb3cd/Reefbane.png"}
+{"name":"사이렌의 노래","refName":"Song of the Sirens","namespace":"UNIQUE","unique":{"base":"Fishing Rod","disenchantValue":111.95},"icon":"https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9GaXNoaW5nUm9kcy9VbmlxdWVGaXNoaW5nUm9kMSIsInciOjEsImgiOjQsInNjYWxlIjoxfV0/4e9d67b927/UniqueFishingRod1.png"}
+{"name":"무아지경의 렌즈","refName":"Facetor's Lens","namespace":"ITEM","icon":"https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1FeHBlcmllbmNlIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/4e718312e1/CurrencyGemExperience.png"}

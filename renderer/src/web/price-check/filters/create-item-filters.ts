@@ -174,7 +174,7 @@ export function createFilters (
     }
     if (item.info.refName === 'Chronicle of Atzoatl') {
       filters.areaLevel = {
-        value: floorToBracket(item.areaLevel!, [1, 68, 73, 75, 78, 80]),
+        value: floorToBracket(item.areaLevel!, [1, 68, 73, 75, 78, 80, 84]),
         disabled: false
       }
     } else if (item.info.refName === 'Mirrored Tablet') {
@@ -425,6 +425,12 @@ export function createFilters (
     (item.info.craftable && !item.isCorrupted && !item.isMirrored)
   ) {
     filters.fractured = { value: false }
+  }
+
+  if (!item.isSynthesised &&
+    (item.info.craftable && !item.isCorrupted && !item.isMirrored)
+  ) {
+    filters.synthesised = { value: false }
   }
 
   if (item.isFoil) {

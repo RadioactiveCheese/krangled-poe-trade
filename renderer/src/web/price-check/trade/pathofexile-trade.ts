@@ -137,6 +137,7 @@ interface TradeRequest {
           corrupted?: FilterBoolean
           twice_corrupted?: FilterBoolean
           fractured_item?: FilterBoolean
+          synthesised_item?: FilterBoolean
           gem_imbued?: FilterBoolean
           mirrored?: FilterBoolean
           split?: FilterBoolean
@@ -145,6 +146,7 @@ interface TradeRequest {
           memory_level?: FilterRange
           mutated?: FilterBoolean // shown as "Foulborn" on the trade site
           vestigial?: FilterBoolean
+          stored_experience?: FilterRange
         }
       }
       armour_filters?: {
@@ -265,6 +267,7 @@ export interface PricingResult {
   level?: string
   mercenarySkills?: MercenarySkill[]
   sacrificeQuantity?: number
+  storedExperience?: string
   relativeDate: string
   priceAmount: number
   priceCurrency: string
@@ -359,6 +362,9 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   }
   if (filters.fractured?.value === false) {
     propSet(query.filters, 'misc_filters.filters.fractured_item.option', String(false))
+  }
+  if (filters.synthesised?.value === false) {
+    propSet(query.filters, 'misc_filters.filters.synthesised_item.option', String(false))
   }
   if (filters.imbuedGem?.disabled) {
     propSet(query.filters, 'misc_filters.filters.gem_imbued.option', String(false))
@@ -611,6 +617,10 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
       case 'item.heist_wings_total':
         propSet(query.filters, 'heist_filters.filters.heist_max_wings.min', typeof input.min === 'number' ? input.min : undefined)
         propSet(query.filters, 'heist_filters.filters.heist_max_wings.max', typeof input.max === 'number' ? input.max : undefined)
+        break
+      case 'item.stored_experience':
+        propSet(query.filters, 'misc_filters.filters.stored_experience.min', typeof input.min === 'number' ? input.min * 1_000_000 : undefined)
+        propSet(query.filters, 'misc_filters.filters.stored_experience.max', typeof input.max === 'number' ? input.max * 1_000_000 : undefined)
         break
     }
   }
@@ -896,6 +906,8 @@ function toPricingResult (result: FetchResult, opts: { accountName: string }): P
     console.warn(`Unable to build item tooltip for trade result ${result.id}`, error)
   }
 
+  const storedExperience = findPropertyValue(result.item, 31)
+
   return {
     id: result.id,
     itemLevel: findPropertyValue(result.item, 78) ?? (result.item.ilvl != null ? String(result.item.ilvl) : undefined),
@@ -903,6 +915,7 @@ function toPricingResult (result: FetchResult, opts: { accountName: string }): P
     corrupted: result.item.corrupted,
     quality: findPropertyValue(result.item, 6),
     level: findPropertyValue(result.item, 5),
+    storedExperience: storedExperience && Math.floor(Number(storedExperience.replaceAll(/\D/g, '')) / 1_000_000).toString(),
     mercenarySkills: result.item.mercenarySkills,
     sacrificeQuantity: sacrificeQuantityOf(result.item),
     relativeDate: DateTime.fromISO(result.listing.indexed).toRelative({ style: 'short' }) ?? '',

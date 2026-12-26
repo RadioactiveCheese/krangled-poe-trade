@@ -35,6 +35,46 @@
     "2498730b": {
       "status": "rejected",
       "note": "Upstream docs site version; the fork's docs are versioned separately"
+    },
+    "db348676": {
+      "status": "rejected",
+      "note": "Upstream docs site; the fork's docs are separate"
+    },
+    "a51ebce8": {
+      "status": "rejected",
+      "note": "Upstream docs site redesign"
+    },
+    "d6b9b07a": {
+      "status": "rejected",
+      "note": "Upstream funding banner"
+    },
+    "7432135b": {
+      "status": "rejected",
+      "note": "Upstream donation page"
+    },
+    "013cca50": {
+      "status": "rejected",
+      "note": "Upstream donation page"
+    },
+    "4dad253f": {
+      "status": "rejected",
+      "note": "Upstream patrons and donation banner"
+    },
+    "038ff623": {
+      "status": "rejected",
+      "note": "Upstream docs site version"
+    },
+    "691d3556": {
+      "status": "rejected",
+      "note": "Not needed: the fork's Mercenary filters always have empty sources, so the crash cannot happen"
+    },
+    "c85939d8": {
+      "status": "rejected",
+      "note": "Not needed: the fork strips zero-width spaces where gem names are matched"
+    },
+    "b9a1b9c1": {
+      "status": "adopted",
+      "note": "New live stat IDs, support gems and localized Rare-only headers ported. Left out on purpose: Vials and yellow beasts that 3.30 retired, and pre-3.30 legacy entries"
     }
   },
   "pulls": {
@@ -47,10 +87,10 @@
     "1518": { "status": "rejected", "note": "POESESSID login; not wanted for now" },
     "1612": { "status": "rejected", "note": "Unfinished WIP" },
     "1739": { "status": "rejected", "note": "Upstream DEVELOPING.md step" },
+    "1815": { "status": "adopted", "note": "Synthesised items are excluded from ordinary base searches. The non-influenced button and always-visible split button are left out" },
     "1820": { "status": "rejected", "note": "External browser button; small value" },
     "1821": { "status": "rejected", "note": "Per-item auto-search toggle; small value" },
     "1825": { "status": "rejected", "note": "Inscribed Ultimatum support; too large for the value" },
-    "1830": { "status": "deferred", "note": "Facetor's Lens; skipped for now. Needs non-English item entries" },
     "1899": { "status": "rejected", "note": "Theme; the fork has its own UI direction" }
   }
 }

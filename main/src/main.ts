@@ -52,7 +52,7 @@ app.on('ready', async () => {
   setTimeout(
     async () => {
       const overlay = new OverlayWindow(eventPipe, logger, poeWindow)
-      new OverlayVisibility(eventPipe, overlay, gameConfig)
+      new OverlayVisibility(eventPipe, overlay, gameConfig, logger)
       const shortcuts = await Shortcuts.create(logger, overlay, poeWindow, gameConfig, eventPipe)
       eventPipe.onEventAnyClient('CLIENT->MAIN::update-host-config', (cfg) => {
         overlay.updateOpts(cfg.overlayKey, cfg.windowTitle)

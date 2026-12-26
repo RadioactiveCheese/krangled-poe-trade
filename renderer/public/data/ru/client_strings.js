@@ -72,6 +72,7 @@ export default {
   QUALITY_DIVERGENT: /^Искривлённый: (.*)$/,
   QUALITY_PHANTASMAL: /^Фантомный: (.*)$/,
   AREA_LEVEL: 'Уровень области: ',
+  STORED_EXPERIENCE: 'Сохраненный опыт: ',
   HEIST_WINGS_REVEALED: 'Крыльев обнаружено: ',
   HEIST_BLUEPRINT_TARGET: 'Предмет кражи: ',
   HEIST_BLUEPRINT_ENCHANTS: 'Зачарованное вооружение',
@@ -101,6 +102,8 @@ export default {
   FRACTURED_PREFIX: 'Расколотое Свойство-префикс',
   FRACTURED_SUFFIX: 'Расколотое Свойство-суффикс',
   // The game's header does not say prefix or suffix here (ClientStrings ModDescriptionLineRareOnly).
+  RARE_ONLY_PREFIX: 'Только редкое Свойство-префикс',
+  RARE_ONLY_SUFFIX: 'Только редкое Свойство-суффикс',
   RARE_ONLY_AFFIX: 'Только редкое',
   UNSCALABLE_VALUE: ' — Неизменяемое значение',
   CORRUPTED_IMPLICIT: 'Осквернённое собственное свойство',
