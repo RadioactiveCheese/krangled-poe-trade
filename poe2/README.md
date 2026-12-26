@@ -1,6 +1,6 @@
 # PoE 2 integration
 
-The PoE 2 runtime is imported from [Kvan7/Exiled-Exchange-2](https://github.com/Kvan7/Exiled-Exchange-2), [v1.0.104](https://github.com/Kvan7/Exiled-Exchange-2/releases/tag/v1.0.104) at `a025aebe`, integrated on 2026-12-26. Its MIT license is retained here and included in packaged applications.
+The PoE 2 runtime is imported from [Kvan7/Exiled-Exchange-2](https://github.com/Kvan7/Exiled-Exchange-2), [v1.0.104](https://github.com/Kvan7/Exiled-Exchange-2/releases/tag/v1.0.104) at `a025aebe`, integrated on 2026-12-26. Four later fixes come from its `dev` branch (`b4fbacd1`, `83b76fbf`, `ae47e3bf`, `dc19510b`), and two from open pull requests ([#1080](https://github.com/Kvan7/Exiled-Exchange-2/pull/1080), [#1148](https://github.com/Kvan7/Exiled-Exchange-2/pull/1148)). Its MIT license is retained here and included in packaged applications.
 
 Krangled ships one installer and updater. It detects the running game at startup and follows the focused game automatically. Each game retains its own keybinds and settings. Switching game focus restarts the overlay with the matching profile; focusing the overlay or another application keeps the current profile. With neither game running, `game.json` supplies the last detected game as a startup hint (PoE 1 on a fresh installation).
 
@@ -37,7 +37,7 @@ PoE 2 generates its indexes automatically during Vite builds and tests for all t
 - Eleven legacy PoE 1 category mappings absent from the authoritative PoE 2 API are removed.
 - Imported campaign-log tests handle CRLF fixtures and assert timestamps in local time.
 
-The original upstream renderer tests remain included. Future imports should compare this pinned commit with the desired EE2 revision and reconcile the changes above; do not replace the root PoE 1 renderer with the PoE 2 tree.
+The original upstream renderer tests remain included. Future imports should compare this pinned commit with the desired EE2 revision and reconcile the changes above. The next merge can use `git merge -X subtree=poe2`; keep our item reference names when `items.ndjson` conflicts. Do not replace the root PoE 1 renderer with the PoE 2 tree.
 
 Game detection uses the foreground window's process identity and exact window title, including each profile's custom title. The native `get-windows` dependency supports Windows, macOS and X11; the existing Linux overlay requires X11 as well. Detection does not request macOS screen recording or accessibility permission; where titles are unavailable it uses the game process's application path. Window information is used locally for game selection and is not logged or sent to a service.
 
@@ -52,11 +52,11 @@ The PoE 2 Vite build includes shared presentation assets automatically.
 
 ## Authoritative metadata audit
 
-The complete `/api/trade2/data/{filters,items,stats,static}` responses were fetched from `www.pathofexile.com` on 2026-12-12 and saved under `renderer/specs/data`. `metadata-audit.json` compares every official category, item name, stat ID and bulk tag with the bundled English mappings, including missing and obsolete entries.
+The complete `/api/trade2/data/{filters,items,stats,static}` responses were fetched from `www.pathofexile.com` on 2026-12-26 and saved under `renderer/specs/data`. `metadata-audit.json` compares every official category, item name, stat ID and bulk tag with the bundled English mappings, including missing and obsolete entries.
 
-The snapshot has 64 categories, 4,308 distinct item names, 9,032 stat IDs and 648 distinct static IDs. The audit reads individual stats and grouped stats. It reports literal ID differences, including local parent stats whose official entries have an option suffix. The runtime augments bundled data with the trade API. Broad categories and families handled by exact name or bulk ID appear separately in the audit.
+The snapshot has 67 categories, 4,445 distinct item names, 9,568 stat IDs and 658 distinct static IDs. The audit reads individual stats and grouped stats. It reports literal ID differences, including local parent stats whose official entries have an option suffix. The runtime augments bundled data with the trade API. Broad categories and families handled by exact name or bulk ID appear separately in the audit.
 
-Tests use the saved responses to check the runtime lookup tables and the final search requests. They cover 791 named unique equipment variants (excluding API placeholders), all 22 trap bases, Rune of Liberation's bulk ID, Projected Mirage, same-size renames and recovery after a failed initial load.
+Tests use the saved responses to check the runtime lookup tables and the final search requests. They cover 833 named unique equipment variants (excluding API placeholders), all 22 trap bases, Rune of Liberation's bulk ID, Projected Mirage, same-size renames and recovery after a failed initial load.
 
 To refresh and review the audit:
 

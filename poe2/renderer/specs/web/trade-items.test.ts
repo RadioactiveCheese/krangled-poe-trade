@@ -147,3 +147,22 @@ it("can search an untranslated base even with localized trade enabled", () => {
     type: "Goliath Greathelm",
   });
 });
+
+it("searches each shield family in its own trade category", () => {
+  const families = [
+    ["Aged Tower Shield", "armour.towershield"],
+    ["Avian Targe", "armour.targe"],
+    ["Blacksteel Crest Shield", "armour.crestshield"],
+  ];
+  for (const [type, category] of families) {
+    const item = parse("Shields", "Normal", type);
+    const { query } = createTradeRequest(
+      createFilters(item, options),
+      [],
+      item,
+    );
+    expect(query.filters.type_filters?.filters.category?.option, type).toBe(
+      category,
+    );
+  }
+});
