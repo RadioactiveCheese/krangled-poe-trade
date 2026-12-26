@@ -4875,3 +4875,6 @@
 {"name":"Severed Scythe-hand","refName":"Severed Scythe-hand","namespace":"ITEM","icon":"","w":2,"h":2,"category":"Viscera"}
 {"name":"Hallowed Descry","refName":"Hallowed Descry","namespace":"ITEM","icon":"","w":2,"h":2,"category":"Viscera"}
 {"name":"Spiked Carapace","refName":"Spiked Carapace","namespace":"ITEM","icon":"","w":2,"h":2,"category":"Viscera"}
+{"name":"Reefbane","refName":"Reefbane","namespace":"UNIQUE","unique":{"base":"Fishing Rod","disenchantValue":851.24},"icon":"https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9GaXNoaW5nUm9kcy9SZWVmYmFuZSIsInciOjEsImgiOjQsInNjYWxlIjoxfV0/fb59feb3cd/Reefbane.png"}
+{"name":"Song of the Sirens","refName":"Song of the Sirens","namespace":"UNIQUE","unique":{"base":"Fishing Rod","disenchantValue":111.95},"icon":"https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvV2VhcG9ucy9Ud29IYW5kV2VhcG9ucy9GaXNoaW5nUm9kcy9VbmlxdWVGaXNoaW5nUm9kMSIsInciOjEsImgiOjQsInNjYWxlIjoxfV0/4e9d67b927/UniqueFishingRod1.png"}
+{"name":"Facetor's Lens","refName":"Facetor's Lens","namespace":"ITEM","icon":"https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1FeHBlcmllbmNlIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/4e718312e1/CurrencyGemExperience.png"}

@@ -7,7 +7,7 @@ import { FilterTag, ItemHasEmptyModifier, StatFilter, FilterOrGroup } from './in
 import { filterPseudo } from './pseudo'
 import { applyRules as applyAtzoatlRules } from './pseudo/atzoatl-rules'
 import { applyRules as applyMirroredTabletRules } from './pseudo/reflection-rules'
-import { filterItemProp, filterBasePercentile, filterMemoryStrands, BASE_PCTL_AFFECTED_IDS } from './pseudo/item-property'
+import { filterItemProp, filterBasePercentile, filterMemoryStrands, filterStoredExperience, BASE_PCTL_AFFECTED_IDS } from './pseudo/item-property'
 import { mapProps, valdoBadMods, chartProps } from './pseudo/maps'
 import { applyFlaskHybridMod } from './pseudo/flasks'
 import { applyHeistRules } from './pseudo/heist'
@@ -83,6 +83,7 @@ export function createExactStatFilters (
 
   filterBasePercentile(ctx)
   filterMemoryStrands(ctx)
+  filterStoredExperience(ctx)
   mapProps(opts.mode === 'bulk', ctx)
   chartProps(opts.mode === 'bulk', ctx)
   valdoBadMods(ctx)
@@ -143,6 +144,8 @@ export function createExactStatFilters (
   } else if (item.category === ItemCategory.Flask) {
     applyFlaskRules(ctx.filters)
     applyFlaskHybridMod(ctx)
+    // Magic flasks only use this preset, which never reaches finalFilterTweaks
+    pushHasEmptyModifier(ctx)
   } else if (
     item.category === ItemCategory.MemoryLine ||
     item.category === ItemCategory.SanctumRelic ||
@@ -455,21 +458,7 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
     applyFlaskHybridMod(ctx)
   }
 
-  const hasEmptyModifier = showHasEmptyModifier(ctx)
-  if (hasEmptyModifier !== false) {
-    ctx.filters.push({
-      tradeId: ['item.has_empty_modifier'],
-      text: '1 Empty or Crafted Modifier',
-      statRef: '1 Empty or Crafted Modifier',
-      disabled: true,
-      hidden: 'filters.hide_empty_mod',
-      tag: FilterTag.Pseudo,
-      sources: [],
-      option: {
-        value: hasEmptyModifier
-      }
-    })
-  }
+  pushHasEmptyModifier(ctx)
 
   if (item.category === ItemCategory.Amulet || item.category === ItemCategory.Ring) {
     applyAnointmentRules(ctx.filters, ctx.item)
@@ -563,17 +552,39 @@ function applyFlaskRules (filters: StatFilter[]) {
   }
 }
 
+function pushHasEmptyModifier (ctx: FiltersCreationContext) {
+  const hasEmptyModifier = showHasEmptyModifier(ctx)
+  if (hasEmptyModifier === false) return
+
+  ctx.filters.push({
+    tradeId: ['item.has_empty_modifier'],
+    text: '1 Empty or Crafted Modifier',
+    statRef: '1 Empty or Crafted Modifier',
+    disabled: true,
+    // a flask has only two affixes, so the open one is much of its value
+    hidden: (ctx.item.category === ItemCategory.Flask) ? undefined : 'filters.hide_empty_mod',
+    tag: FilterTag.Pseudo,
+    sources: [],
+    option: {
+      value: hasEmptyModifier
+    }
+  })
+}
+
+/** How many prefixes, and how many suffixes, the item can have. */
+function affixesPerSide (item: ParsedItem): number | undefined {
+  if (item.rarity === ItemRarity.Rare) return 3
+  if (item.rarity === ItemRarity.Magic && item.category === ItemCategory.Flask) return 1
+}
+
 // TODO
 // +1 Prefix Modifier allowed
 // -1 Suffix Modifier allowed
 function showHasEmptyModifier (ctx: FiltersCreationContext): ItemHasEmptyModifier | false {
   const { item } = ctx
 
-  if (
-    item.rarity !== ItemRarity.Rare ||
-    item.isCorrupted ||
-    item.isMirrored
-  ) return false
+  const perSide = affixesPerSide(item)
+  if (!perSide || item.isCorrupted || item.isMirrored) return false
 
   const randomMods = item.newMods.filter(mod =>
     mod.info.type === ModifierType.Explicit ||
@@ -584,8 +595,8 @@ function showHasEmptyModifier (ctx: FiltersCreationContext): ItemHasEmptyModifie
   const craftedMod = randomMods.find(mod => mod.info.type === ModifierType.Crafted)
 
   if (
-    (randomMods.length === 5 && !craftedMod) ||
-    (randomMods.length === 6 && craftedMod)
+    (randomMods.length === perSide * 2 - 1 && !craftedMod) ||
+    (randomMods.length === perSide * 2 && craftedMod)
   ) {
     let prefixes = randomMods.filter(mod => mod.info.generation === 'prefix').length
     let suffixes = randomMods.filter(mod => mod.info.generation === 'suffix').length
@@ -598,8 +609,8 @@ function showHasEmptyModifier (ctx: FiltersCreationContext): ItemHasEmptyModifie
       }
     }
 
-    if (prefixes === 2) return ItemHasEmptyModifier.Prefix
-    if (suffixes === 2) return ItemHasEmptyModifier.Suffix
+    if (prefixes === perSide - 1) return ItemHasEmptyModifier.Prefix
+    if (suffixes === perSide - 1) return ItemHasEmptyModifier.Suffix
   }
 
   return false

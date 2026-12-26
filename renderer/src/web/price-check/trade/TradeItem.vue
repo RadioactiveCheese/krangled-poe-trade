@@ -26,6 +26,7 @@
     <td v-if="showItemLevel" class="px-2 whitespace-nowrap text-right">{{ result.itemLevel }}</td>
     <td v-if="showGemLevel" class="pl-2 whitespace-nowrap">{{ result.level }}</td>
     <td v-if="showQuality" class="px-2 whitespace-nowrap text-blue-400 text-right">{{ result.quality }}</td>
+    <td v-if="showStoredExperience" class="px-2 whitespace-nowrap text-right">{{ result.storedExperience }}</td>
     <td class="pr-2 pl-4 whitespace-nowrap">
       <div class="inline-flex items-center">
         <div :class="[$style.accountStatus, $style[result.accountStatus]]" />
@@ -62,6 +63,7 @@ const props = defineProps<{
   showItemLevel: boolean
   showGemLevel: boolean
   showQuality: boolean
+  showStoredExperience: boolean
   showSeller: PriceCheckWidget['showSeller']
   mercenaryExpanded?: boolean
 }>()

@@ -2,6 +2,8 @@ import { uIOhook, UiohookKey } from 'uiohook-napi'
 import type { ServerEvents } from '../server'
 import type { GameConfig } from '../host-files/GameConfig'
 import type { OverlayWindow } from './OverlayWindow'
+import type { Logger } from '../RemoteLogger'
+import { hookListener } from '../hook-listener'
 
 export class OverlayVisibility {
   private timerId: NodeJS.Timeout | undefined
@@ -10,23 +12,24 @@ export class OverlayVisibility {
   constructor (
     private server: ServerEvents,
     private overlay: OverlayWindow,
-    private gameConfig: GameConfig
+    private gameConfig: GameConfig,
+    logger: Logger
   ) {
-    uIOhook.on('keydown', (e) => {
+    uIOhook.on('keydown', hookListener(logger, 'OverlayVisibility', (e) => {
       if (e.altKey && !e.shiftKey && !e.ctrlKey && e.keycode === UiohookKey.Alt) {
         this.makeInvisible()
       } else {
         this.makeVisible()
       }
-    })
+    }))
 
-    uIOhook.on('keyup', (e) => {
+    uIOhook.on('keyup', hookListener(logger, 'OverlayVisibility', (e) => {
       if (!e.altKey) { this.makeVisible() }
-    })
+    }))
 
-    uIOhook.on('mousemove', (e) => {
+    uIOhook.on('mousemove', hookListener(logger, 'OverlayVisibility', (e) => {
       if (!e.altKey) { this.makeVisible() }
-    })
+    }))
   }
 
   private makeVisible () {

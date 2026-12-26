@@ -7,6 +7,7 @@ import { HostClipboard } from './HostClipboard'
 import { OcrWorker } from '../vision/link-main'
 import type { ShortcutAction } from '../../../ipc/types'
 import type { Logger } from '../RemoteLogger'
+import { hookListener } from '../hook-listener'
 import type { OverlayWindow } from '../windowing/OverlayWindow'
 import type { GameWindow } from '../windowing/GameWindow'
 import type { GameConfig } from '../host-files/GameConfig'
@@ -49,7 +50,7 @@ export class Shortcuts {
     private server: ServerEvents,
     private ocrWorker: OcrWorker
   ) {
-    this.areaTracker = new WidgetAreaTracker(server, overlay)
+    this.areaTracker = new WidgetAreaTracker(server, overlay, logger)
     this.clipboard = new HostClipboard(logger)
 
     this.poeWindow.on('active-change', (isActive) => {
@@ -70,17 +71,17 @@ export class Shortcuts {
       }
     })
 
-    uIOhook.on('keydown', (e) => {
+    uIOhook.on('keydown', hookListener(logger, 'Shortcuts', (e) => {
       if (!this.logKeys) return
       const pressed = eventToString(e)
       this.logger.write(`debug [Shortcuts] Keydown ${pressed}`)
-    })
-    uIOhook.on('keyup', (e) => {
+    }))
+    uIOhook.on('keyup', hookListener(logger, 'Shortcuts', (e) => {
       if (!this.logKeys) return
       this.logger.write(`debug [Shortcuts] Keyup ${UiohookToName[e.keycode] || 'not_supported_key'}`)
-    })
+    }))
 
-    uIOhook.on('wheel', (e) => {
+    uIOhook.on('wheel', hookListener(logger, 'Shortcuts', (e) => {
       if (!e.ctrlKey || !this.poeWindow.isActive || !this.stashScroll) return
 
       if (!isStashArea(e, this.poeWindow)) {
@@ -90,7 +91,7 @@ export class Shortcuts {
           uIOhook.keyTap(UiohookKey.ArrowLeft)
         }
       }
-    })
+    }))
   }
 
   updateActions (

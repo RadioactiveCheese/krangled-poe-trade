@@ -75,6 +75,7 @@ export interface ParsedItem {
   gemLevel?: number
   vaalGem?: BaseType
   imbuedGem?: boolean
+  storedExperience?: number
   mercenaryBuild?: BaseType
   mercenaryBuildVariant?: BaseType
   mercenaryInfamousVariant?: BaseType

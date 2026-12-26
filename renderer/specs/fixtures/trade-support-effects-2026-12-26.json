@@ -1,6 +1,6 @@
 {
   "source": "https://www.pathofexile.com/api/trade/data/stats",
-  "retrievedAt": "2026-11-20",
+  "retrievedAt": "2026-12-26",
   "entries": [
     {
       "id": "explicit.effect_1059201360",
@@ -133,6 +133,11 @@
       "type": "explicit"
     },
     {
+      "id": "explicit.effect_1578227718",
+      "text": "Socketed Gems are Supported by Level # Cull the Weak Support",
+      "type": "explicit"
+    },
+    {
       "id": "explicit.effect_1602381821",
       "text": "Socketed Gems are Supported by Level # Close Combat Support",
       "type": "explicit"
@@ -235,6 +240,11 @@
     {
       "id": "explicit.effect_1994599451",
       "text": "Socketed Gems are Supported by Level # Innervate Support",
+      "type": "explicit"
+    },
+    {
+      "id": "explicit.effect_2031996092",
+      "text": "Socketed Gems are Supported by Level # Divine Sentinel Support",
       "type": "explicit"
     },
     {
@@ -478,6 +488,11 @@
       "type": "explicit"
     },
     {
+      "id": "explicit.effect_3136470162",
+      "text": "Socketed Gems are Supported by Level # Congregation Support",
+      "type": "explicit"
+    },
+    {
       "id": "explicit.effect_3161048706",
       "text": "Socketed Gems are Supported by Level # Divine Blessing Support",
       "type": "explicit"
@@ -490,6 +505,11 @@
     {
       "id": "explicit.effect_3232631539",
       "text": "Socketed Gems are Supported by Level # Elemental Penetration Support",
+      "type": "explicit"
+    },
+    {
+      "id": "explicit.effect_3251718963",
+      "text": "Socketed Gems are Supported by Level # Annihilation Support",
       "type": "explicit"
     },
     {
@@ -838,6 +858,11 @@
       "type": "explicit"
     },
     {
+      "id": "explicit.effect_603124590",
+      "text": "Socketed Gems are Supported by Level # Greater Unleash Support",
+      "type": "explicit"
+    },
+    {
       "id": "explicit.effect_626699959",
       "text": "Socketed Gems are Supported by Level # Cast on Death Support",
       "type": "explicit"
@@ -1141,16 +1166,6 @@
       "id": "scourge.effect_3607696303",
       "text": "Socketed Gems are Supported by Level # Added Lightning Damage Support",
       "type": "scourge"
-    },
-    {
-      "id": "explicit.effect_3136470162",
-      "text": "Socketed Gems are Supported by Level # Congregation Support",
-      "type": "explicit"
-    },
-    {
-      "id": "explicit.effect_603124590",
-      "text": "Socketed Gems are Supported by Level # Greater Unleash Support",
-      "type": "explicit"
     }
   ]
 }
