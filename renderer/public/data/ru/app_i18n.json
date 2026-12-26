@@ -341,7 +341,7 @@
     "item_level": "Ур.",
     "gem_level": "Уровень",
     "quality": "К-во",
-    "stored_experience": "Опыт",
+    "stored_experience": "Опыт (млн)",
     "base_item": "База предмета",
     "graph_7d": "За неделю",
     "getting_price": "Получение цены {0}",

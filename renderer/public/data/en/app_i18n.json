@@ -425,7 +425,7 @@
     "item_level": "iLvl",
     "gem_level": "Level",
     "quality": "Quality",
-    "stored_experience": "Experience",
+    "stored_experience": "Experience (kk)",
     "base_item": "Base item",
     "graph_7d": "Last 7 days",
     "getting_price": "Getting price {0}",
