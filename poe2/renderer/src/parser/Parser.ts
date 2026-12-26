@@ -355,7 +355,11 @@ function findInDatabase(item: ParserState) {
       ITEM_BY_REF("ITEM", item.baseType)?.[0] ??
       ITEM_BY_TRANSLATED("ITEM", item.baseType)?.[0];
     const baseRef = base?.refName ?? item.baseType;
-    const variants = info.filter((entry) => entry.unique?.base === baseRef);
+    const variants = info.filter(
+      (entry) =>
+        entry.unique?.base === baseRef ||
+        entry.unique?.baseName === item.baseType,
+    );
     if (variants.length) {
       info = variants;
     } else {

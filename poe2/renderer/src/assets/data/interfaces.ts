@@ -119,6 +119,8 @@ export interface BaseType {
   };
   unique?: {
     base: BaseType["refName"];
+    // localized base, present when the base has no ITEM entry of its own
+    baseName?: BaseType["name"];
     fixedStats?: string[];
   };
   map?: {
