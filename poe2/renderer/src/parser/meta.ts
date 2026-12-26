@@ -7,7 +7,6 @@ export enum ItemCategory {
   BodyArmour = "Body Armour",
   Gloves = "Gloves",
   Boots = "Boots",
-  Shield = "Shield",
   Amulet = "Amulet",
   Belt = "Belt",
   Ring = "Ring",
@@ -65,11 +64,11 @@ export enum ItemCategory {
   Talisman = "Talisman",
   Augment = "Augment",
   Wombgift = "BrequelFruit",
-  Trap = "Trap",
-  TowerShield = "Tower Shield",
+  Trap = "TrapTool",
+  TowerShield = "Shield",
   Targe = "Targe",
-  CrestShield = "Crest Shield",
-  Coin = "Coin",
+  CrestShield = "CrestShield",
+  AssassinCoin = "AssassinCoin",
 }
 
 export const WEAPON_ONE_HANDED_MELEE = new Set([
@@ -86,7 +85,6 @@ export const WEAPON_ONE_HANDED_MELEE = new Set([
 export const WEAPON_ONE_HANDED = new Set([
   ItemCategory.Sceptre,
   ItemCategory.Wand,
-  ItemCategory.Trap, // check this
   ...WEAPON_ONE_HANDED_MELEE,
 ]);
 
@@ -101,6 +99,7 @@ export const WEAPON_TWO_HANDED_MELEE = new Set([
 export const MARTIAL_WEAPON = new Set([
   ItemCategory.Bow,
   ItemCategory.Crossbow,
+  ItemCategory.Trap,
   ...WEAPON_ONE_HANDED_MELEE,
   ...WEAPON_TWO_HANDED_MELEE,
 ]);
@@ -117,7 +116,6 @@ export const ARMOUR = new Set([
   ItemCategory.Boots,
   ItemCategory.Gloves,
   ItemCategory.Helmet,
-  ItemCategory.Shield,
   ItemCategory.Focus,
   ItemCategory.Buckler,
   ItemCategory.TowerShield,
@@ -142,8 +140,11 @@ export const GRANTS_REAL_SKILL = new Set([
 export const GRANTS_SKILL = new Set([
   ...GRANTS_REAL_SKILL,
   ItemCategory.Spear,
-  ItemCategory.Shield,
   ItemCategory.Buckler,
+  ItemCategory.Trap,
+  ItemCategory.Targe,
+  ItemCategory.TowerShield,
+  ItemCategory.CrestShield,
 ]);
 
 export const GEM = new Set([
@@ -154,7 +155,6 @@ export const GEM = new Set([
 ]);
 
 export const SHIELD = new Set([
-  ItemCategory.Shield,
   ItemCategory.Focus,
   ItemCategory.Buckler,
   ItemCategory.TowerShield,

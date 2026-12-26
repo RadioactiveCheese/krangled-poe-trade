@@ -1,6 +1,6 @@
 # PoE 2 integration
 
-The PoE 2 runtime is imported from [Kvan7/Exiled-Exchange-2](https://github.com/Kvan7/Exiled-Exchange-2), [v0.16.5](https://github.com/Kvan7/Exiled-Exchange-2/releases/tag/v0.16.5) at `ea5ef6ea9db83d4248b4e77a8c8f4f6b91f505b5`, integrated on 2026-12-12. Its MIT license is retained here and included in packaged applications.
+The PoE 2 runtime is imported from [Kvan7/Exiled-Exchange-2](https://github.com/Kvan7/Exiled-Exchange-2), [v1.0.104](https://github.com/Kvan7/Exiled-Exchange-2/releases/tag/v1.0.104) at `a025aebe`, integrated on 2026-12-26. Its MIT license is retained here and included in packaged applications.
 
 Krangled ships one installer and updater. It detects the running game at startup and follows the focused game automatically. Each game retains its own keybinds and settings. Switching game focus restarts the overlay with the matching profile; focusing the overlay or another application keeps the current profile. With neither game running, `game.json` supplies the last detected game as a startup hint (PoE 1 on a fresh installation).
 
