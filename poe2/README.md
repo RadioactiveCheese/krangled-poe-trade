@@ -34,6 +34,7 @@ PoE 2 generates its indexes automatically during Vite builds and tests for all t
 - PoE 2 live metadata refresh accepts additions, removals and renames even when entry counts do not grow. HTTP errors and empty responses preserve the last good snapshot; superseded requests cannot overwrite it.
 - The parser matches a unique against its copied base, including legacy variants. If a variant is missing locally, it checks the exact pair in TradeData. A missing translation uses the English base in the query. New trap bases come from the official weapon group, keeping similarly named gems separate.
 - The English reference names for Byrnabas, The Road Warrior and Splinter of Lorrata match trade across all ten locales. Keep these corrections when refreshing localized data.
+- Unique entries cover every named pair in the official item list, with current per-variant art from the PoE CDN. `unique.baseName` holds the localized base when that base has no `ITEM` entry. Upstream v0.16.5 lacks these entries and has nameless or placeholder ones; `specs/data/unique-images.test.ts` guards them.
 - Eleven legacy PoE 1 category mappings absent from the authoritative PoE 2 API are removed.
 - Imported campaign-log tests handle CRLF fixtures and assert timestamps in local time.
 
