@@ -2,17 +2,24 @@ import { Rectangle, Point, screen } from 'electron'
 import { uIOhook, UiohookMouseEvent } from 'uiohook-napi'
 import type { OverlayWindow } from './OverlayWindow'
 import type { ServerEvents } from '../server'
+import type { Logger } from '../RemoteLogger'
+import { hookListener } from '../hook-listener'
 
 export class WidgetAreaTracker {
   private holdKey!: string
   private from!: Point
   private area!: Rectangle
   private closeThreshold!: number
+  private readonly onMouseMove: (e: UiohookMouseEvent) => void
+  private readonly onMouseDown: (e: UiohookMouseEvent) => void
 
   constructor (
     private server: ServerEvents,
-    private overlay: OverlayWindow
+    private overlay: OverlayWindow,
+    logger: Logger
   ) {
+    this.onMouseMove = hookListener(logger, 'WidgetAreaTracker', this.handleMouseMove)
+    this.onMouseDown = hookListener(logger, 'WidgetAreaTracker', this.handleMouseDown)
     this.server.onEventAnyClient('OVERLAY->MAIN::track-area', (opts) => {
       this.holdKey = opts.holdKey
       if (process.platform === 'win32') {
@@ -32,14 +39,14 @@ export class WidgetAreaTracker {
       }
 
       this.removeListeners()
-      uIOhook.addListener('mousemove', this.handleMouseMove)
-      uIOhook.addListener('mousedown', this.handleMouseDown)
+      uIOhook.addListener('mousemove', this.onMouseMove)
+      uIOhook.addListener('mousedown', this.onMouseDown)
     })
   }
 
   removeListeners () {
-    uIOhook.removeListener('mousemove', this.handleMouseMove)
-    uIOhook.removeListener('mousedown', this.handleMouseDown)
+    uIOhook.removeListener('mousemove', this.onMouseMove)
+    uIOhook.removeListener('mousedown', this.onMouseDown)
   }
 
   private readonly handleMouseMove = (e: UiohookMouseEvent) => {

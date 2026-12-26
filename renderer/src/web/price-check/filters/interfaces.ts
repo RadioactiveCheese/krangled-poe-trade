@@ -55,6 +55,9 @@ export interface ItemFilters {
   fractured?: {
     value: false
   }
+  synthesised?: {
+    value: false
+  }
   imbuedGem?: {
     disabled: true
   }
@@ -212,7 +215,8 @@ const _INTERNAL_TRADE_IDS = [
   'item.heist_job_engineering',
   'item.heist_target_priceless',
   'item.heist_wings_revealed',
-  'item.heist_wings_total'
+  'item.heist_wings_total',
+  'item.stored_experience'
 ] as const
 
 export type InternalTradeId = typeof _INTERNAL_TRADE_IDS[number]

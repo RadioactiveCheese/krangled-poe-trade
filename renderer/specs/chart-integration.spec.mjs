@@ -320,11 +320,35 @@ test('every Rare-only map modifier is checkable in every language', async () => 
         `--------\n${strings.ITEM_LEVEL}75\n--------\n${lines.map(line => `${header}\n${line}`).join('\n')}`)
       assert.deepEqual(item.unknownModifiers, [], language)
       assert.deepEqual(item.newMods.map(mod => [mod.info.type, mod.info.tier]), lines.map(() => ['explicit', 1]), language)
-      // These headers do not say prefix or suffix, so the side stays unknown.
+      // Bare headers do not say prefix or suffix, so the side stays unknown.
       assert.deepEqual(item.newMods.map(mod => [mod.info.mechanic, mod.info.generation]), lines.map(() => ['explicit-rareonly', undefined]), language)
       assert.deepEqual(item.statsByType.map(calc => [calc.stat.ref, calc.stat.trade.ids.explicit?.[0], calc.stat.fromAreaMods]),
         RARE_ONLY_STATS.map(([ref, id]) => [ref, id, 'yes']), `${language}: stats must be explicit and listed in Map Check settings`)
       assert.deepEqual(runtime.prepareMapStats(item).map(entry => entry.matcher), lines, language)
+    }
+  } finally {
+    await runtime.Data.init('en')
+  }
+})
+
+test('localized Rare-only headers that name a side set the generation', async () => {
+  const headers = {
+    ru: ['Только редкое Свойство-префикс', 'Только редкое Свойство-суффикс'],
+    'cmn-Hant': ['稀有限定 前綴', '稀有限定 後綴']
+  }
+  try {
+    for (const [language, sides] of Object.entries(headers)) {
+      await runtime.Data.init(language)
+      const strings = runtime.Data.CLIENT_STRINGS
+      const base = runtime.Data.ITEM_BY_REF('ITEM', 'Map')[0]
+      const { header, lines } = RARE_ONLY_MAP_MODS[language]
+      for (const [index, generation] of ['prefix', 'suffix'].entries()) {
+        const sided = header.replace(strings.RARE_ONLY_AFFIX, sides[index])
+        const item = parseItem(`${strings.ITEM_CLASS}Maps\n${strings.RARITY}${strings.RARITY_RARE}\nDamned Grind\n${base.name}\n` +
+          `--------\n${strings.ITEM_LEVEL}75\n--------\n${sided}\n${lines[0]}`)
+        assert.equal(item.newMods[0].info.mechanic, 'explicit-rareonly', language)
+        assert.equal(item.newMods[0].info.generation, generation, language)
+      }
     }
   } finally {
     await runtime.Data.init('en')
