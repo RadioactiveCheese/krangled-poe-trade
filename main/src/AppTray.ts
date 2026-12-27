@@ -23,7 +23,7 @@ export class AppTray {
     }
 
     this.tray = new Tray(trayImage)
-    this.tray.setToolTip(`Krangled PoE Trade v${app.getVersion()}`)
+    this.tray.setToolTip(`Krangled PoE Trade v${app.getVersion()} — PoE 1`)
     this.rebuildMenu()
 
     server.onEventAnyClient('CLIENT->MAIN::user-action', ({ action }) => {

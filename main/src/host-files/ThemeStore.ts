@@ -157,9 +157,9 @@ async function readJsonThemeInfo (filePath: string, filename: string, source: Th
 
 export class ThemeStore {
   private readonly userPath = path.join(app.getPath('userData'), 'apt-data')
-  private readonly shippedPath = (process.env.VITE_DEV_SERVER_URL)
+  constructor (private readonly shippedPath = process.env.VITE_DEV_SERVER_URL
     ? path.join(__dirname, '../../renderer/public/themes')
-    : path.join(__dirname, 'themes')
+    : path.join(__dirname, 'themes')) {}
 
   async list (): Promise<ThemeInfo[]> {
     await this.ensureStarterTheme()

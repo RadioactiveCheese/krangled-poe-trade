@@ -1,8 +1,15 @@
 # <img src="./docs/public/favicon.png" width="48" alt=""> Krangled PoE Trade
 
-An experimental Path of Exile price-checking overlay built on
-[Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade), with support
+An experimental price-checking overlay for Path of Exile and Path of Exile 2,
+built on [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade) and
+[Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), with support
 for krangled league mechanics and fork-specific features.
+
+Krangled detects which game is running and follows the game you focus.
+Each game keeps its own keybinds, settings, leagues and item data. Switching
+between the games automatically restarts the overlay with the matching profile.
+See the [PoE 2 integration notes](./poe2/README.md) for implementation details
+and the differences between the two modes.
 
 > **This is a vibeslop fork.** Features and experiments are developed primarily
 > through AI-assisted coding, enthusiastic iteration, and questionable amounts
@@ -32,6 +39,8 @@ See [DEVELOPING.md](./DEVELOPING.md)
 
 ### Custom themes
 
+Both games use Krangled’s themes and enhanced tooltip display.
+
 Choose a theme under **Settings → General → Theme**. Besides Default, every
 theme is just a `.css` file: the app ships with Path of Exile-inspired presets,
 High Contrast, and OLED Black. Every valid `.css` file in the themes folder appears
@@ -47,6 +56,8 @@ semantic variables, palette variables, and accessibility guidance.
 - Alexander Drozdov ([SnosMe](https://github.com/SnosMe)), creator and
   maintainer of [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade)
 - Every Awakened PoE Trade contributor whose work remains part of this fork
+- Garrett Parker ([Kvan7](https://github.com/Kvan7)) and the
+  [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) contributors
 - [libuiohook](https://github.com/kwhat/libuiohook)
 - [RePoE](https://github.com/brather1ng/RePoE)
 - [poe.ninja](https://poe.ninja/)

@@ -16,7 +16,9 @@ import { Host } from './web/background/IPC'
     await I18n.loadLang(AppConfig().language)
   })
 
-  createApp(App)
+  const root = import.meta.env.DEV && new URLSearchParams(location.search).has('dev-preview')
+    ? (await import('./web/dev/PresentationPreview.vue')).default : App
+  createApp(root, { config: AppConfig(), game: 'PoE 1' })
     .use(i18nPlugin)
     .mount('#app')
 })()

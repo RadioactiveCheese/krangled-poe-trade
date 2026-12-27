@@ -1,6 +1,7 @@
 .DS_Store
 node_modules
 */dist/**
+poe2/renderer/dist/
 
 # local env files
 .env.local

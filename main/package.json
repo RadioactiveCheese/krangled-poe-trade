@@ -4,9 +4,9 @@
   "version": "3.30.209",
   "private": true,
   "scripts": {
-    "dev": "node build/script.mjs",
-    "build": "tsc --noEmit && node build/script.mjs --prod",
     "test": "node --test build/*.test.mjs",
+    "dev": "node build/script.mjs",
+    "build": "tsc --noEmit && tsc --noEmit -p ../poe2/main && node build/script.mjs --prod",
     "package": "electron-builder build",
     "postinstall": "patch-package --patch-dir build"
   },
@@ -20,6 +20,7 @@
   "main": "dist/main.js",
   "dependencies": {
     "electron-overlay-window": "4.1.0",
+    "get-windows": "9.3.0",
     "uiohook-napi": "1.5.5"
   },
   "devDependencies": {

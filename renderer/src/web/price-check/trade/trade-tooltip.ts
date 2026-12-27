@@ -22,11 +22,19 @@ export enum TradeNumberColors {
   Unique = 8,
   Currency = 10,
   Divination = 12,
-  /* Obstructed Chronicle of Atzoatl rooms. */
+  /* Obstructed Chronicle rooms in PoE 1, Sanctum pacts in PoE 2. */
   Obstructed = 15,
   Enchant = 8729,
   Fractured = 8730,
-  Crafted = 8734
+  Crafted = 8734,
+  Desecrated = 8731,
+  Sanctified = 8732,
+  Mutated = 8733,
+  Unreachable = 9,
+  Reward = 11,
+  SanctumBoon = 13,
+  SanctumCurse = 14,
+  GrantedSkill = 25
 }
 
 export type TradeRichText = string | number | {
@@ -71,7 +79,7 @@ export interface DisplayItemLine {
   value?: string | number
   color: TradeNumberColors
   influence?: EldritchImplicitInfluence
-  modCategory?: 'fractured' | 'explicit' | 'crafted' | 'veiled'
+  modCategory?: 'fractured' | 'explicit' | 'crafted' | 'veiled' | 'desecrated' | 'mutated'
   /* The trade API's property `type` (e.g. 99 = Memory Strands,
      110 = Intangibility) — lets the renderer key special chrome off the
      stable number instead of localized text. */
@@ -132,6 +140,11 @@ export interface DisplayItem {
   symbols?: DisplayItemSymbol[]
   nameBlock?: DisplayItemLine[]
   itemProps?: DisplayItemLine[]
+  runeMods?: DisplayItemLine[]
+  grantSkill?: DisplayItemLine[]
+  desecratedMods?: DisplayItemLine[]
+  mutatedMods?: DisplayItemLine[]
+  pseudoMods?: DisplayItemLine[]
   /* The API's `additionalProperties`: Chronicle of Atzoatl rooms, gem
      experience. */
   additionalProps?: DisplayItemLine[]
@@ -321,7 +334,7 @@ function parseMods (result: FetchResultForTooltip): Pick<DisplayItem,
   }
 }
 
-function parseModBlock (
+export function parseModBlock (
   lines: FetchResultModLine[] | undefined,
   color: TradeNumberColors,
   mods?: TradeModMetadata[],
@@ -467,7 +480,9 @@ export function orderDisplayAffixes (groups: Array<DisplayItemLine[] | undefined
     fractured: 0,
     explicit: 1,
     crafted: 2,
-    veiled: 3
+    veiled: 3,
+    desecrated: 4,
+    mutated: 5
   }
   const sideOrder = (line: DisplayItemLine) => line.tier?.startsWith('P')
     ? 0

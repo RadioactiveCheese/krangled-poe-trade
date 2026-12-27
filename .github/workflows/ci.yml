@@ -29,7 +29,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: renderer/package-lock.json
+          cache-dependency-path: |
+            renderer/package-lock.json
+            poe2/renderer/package-lock.json
       - run: npm ci
         working-directory: ./renderer
       - run: npm run make-index-files
@@ -40,6 +42,14 @@ jobs:
         working-directory: ./renderer
       - run: npm run build
         working-directory: ./renderer
+      - run: npm ci
+        working-directory: ./poe2/renderer
+      - run: npm run lint
+        working-directory: ./poe2/renderer
+      - run: npm test
+        working-directory: ./poe2/renderer
+      - run: npm run build
+        working-directory: ./poe2/renderer
 
   automation:
     runs-on: ubuntu-latest

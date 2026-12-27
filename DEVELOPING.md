@@ -40,13 +40,34 @@ npm run lint
 npm test
 npm run build
 
-cd ../main
+cd ../poe2/renderer
 npm ci
+npm run make-index-files
+npm run lint
+npm test
+npm run build
+
+cd ../../main
+npm ci
+npm test
 npm run build
 # We want to sign with a distribution certificate to ensure other users can
 # install without errors
 CSC_NAME="Certificate name in Keychain" npm run package
 ```
+
+PoE 2 development also needs `npm ci` and `npm run dev` in `poe2/renderer`
+(port 5174). Keep the PoE 1 renderer on port 5173. The launcher detects the
+running game and follows game focus automatically. See [poe2/README.md](./poe2/README.md) for separate
+profile locations, upstream provenance and the metadata refresh workflow.
+
+For an isolated Electron window without a game, run
+`npm run dev --prefix main -- --dev-window --dev-profile=poe1` (or `poe2`).
+Both renderer dev servers must be running. This uses the `-dev` user-data
+folder and forces the requested game only in development. Omit `--dev-profile`
+to exercise automatic detection. The Development menu opens a tooltip preview
+using the production components and representative item fixtures. Production
+builds omit the preview and ignore these development flags.
 
 # Dependency deprecation warnings
 
