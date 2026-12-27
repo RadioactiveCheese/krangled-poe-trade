@@ -166,14 +166,14 @@ function useTradeApi () {
   })
 
   async function search (filters: ItemFilters, stats: FilterOrGroup[]) {
+    searchId += 1
+    const _searchId = searchId
     try {
-      searchId += 1
       error.value = null
       searchResult.value = null
       const _fetchResults: PricingResult[] = shallowReactive([])
       fetchResults.value = _fetchResults
 
-      const _searchId = searchId
       const request = createTradeRequest(filters, stats)
       const _searchResult = await requestTradeResultList(request, filters.trade.league)
       if (_searchId !== searchId) {
@@ -216,6 +216,8 @@ function useTradeApi () {
       }
       return fetchMore()
     } catch (err) {
+      // an older search must not replace the results of a newer one
+      if (_searchId !== searchId) return
       error.value = (err as Error).message
     }
   }

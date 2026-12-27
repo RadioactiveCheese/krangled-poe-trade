@@ -27,6 +27,8 @@ export class FileWriter {
     [FileChannel.ClientLog]: null,
   };
 
+  private session: { name: string; header: string } | null = null;
+
   private _enabled = false;
 
   private _currentDateTime = 0;
@@ -46,9 +48,20 @@ export class FileWriter {
 
   async restart(enabled: boolean, outputPath: string | null) {
     this._enabled = enabled;
-    this.uploadsPath = outputPath?.length
-      ? outputPath
-      : this.defaultUploadsPath;
+    const folder = outputPath?.length ? outputPath : this.defaultUploadsPath;
+    this.enqueue(async () => {
+      if (folder === this.uploadsPath) return;
+      this.uploadsPath = folder;
+      // the next write opens its file in the new folder
+      if (this.files[FileChannel.ClientLog]) {
+        await this.closeChannel(FileChannel.ClientLog);
+      }
+      const session = this.files[FileChannel.Item] && this.session;
+      if (session) {
+        await this.closeChannel(FileChannel.Item);
+        await this.startSession(session.name, session.header);
+      }
+    });
   }
 
   public flushClientLogFile() {
@@ -92,10 +105,17 @@ export class FileWriter {
           await this.closeChannel(FileChannel.Item);
         } else if (!e.name || !e.header || /[\\/:\0]/.test(e.name)) {
           this.logger.write("error [FileWriter] Invalid session start event.");
-        } else if (await this.openChannel(e.name + ".csv", FileChannel.Item)) {
-          await this.writeLine(e.header, FileChannel.Item);
+        } else {
+          await this.startSession(e.name, e.header);
         }
         break;
+    }
+  }
+
+  private async startSession(name: string, header: string) {
+    this.session = { name, header };
+    if (await this.openChannel(name + ".csv", FileChannel.Item)) {
+      await this.writeLine(header, FileChannel.Item);
     }
   }
 

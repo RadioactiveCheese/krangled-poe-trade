@@ -45,6 +45,28 @@ describe("useTradeApi", () => {
     expect(createTradeRequest).toHaveBeenCalled();
   });
 
+  it("ignores the error of a search that a newer one replaced", async () => {
+    vi.mocked(createTradeRequest).mockReturnValue(
+      {} as ReturnType<typeof createTradeRequest>,
+    );
+    let failOld!: (error: Error) => void;
+    vi.mocked(requestTradeResultList)
+      .mockReturnValueOnce(new Promise((_, reject) => (failOld = reject)))
+      .mockResolvedValueOnce({
+        id: "new",
+        result: [],
+        total: 0,
+        inexact: false,
+      });
+    const filters = { trade: { league: "test" } } as ItemFilters;
+    const old = composableResult.search(filters, [], {} as ParsedItem);
+    await composableResult.search(filters, [], {} as ParsedItem);
+    failOld(new Error("old"));
+    await old;
+    expect(composableResult.error.value).toBeNull();
+    expect(composableResult.searchResult.value?.id).toBe("new");
+  });
+
   it.each([
     [1, 1],
     [10, 1],

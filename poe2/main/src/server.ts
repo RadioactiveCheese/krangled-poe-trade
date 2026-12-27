@@ -2,7 +2,6 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { type AddressInfo } from "net";
 import { createServer } from "http";
 import { EventEmitter } from "events";
-import * as fs from "fs";
 import * as path from "path";
 import { app } from "electron";
 import { IpcEvent, IpcEventPayload, HostState } from "../../ipc/types";
@@ -13,6 +12,7 @@ import type { Logger } from "./RemoteLogger";
 
 import { addThemeRoutes } from "../../../main/src/theme-routes";
 import { isSameOrigin } from "../../../main/src/same-origin";
+import { sendFile } from "../../../main/src/send-file";
 import { ThemeStore } from "../../../main/src/host-files/ThemeStore";
 
 export const server = createServer();
@@ -48,7 +48,7 @@ if (!process.env.VITE_DEV_SERVER_URL) {
         break;
     }
 
-    fs.createReadStream(path.join(__dirname, filePath)).pipe(res);
+    sendFile(res, __dirname, filePath);
   });
 }
 

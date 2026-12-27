@@ -22,7 +22,7 @@ const electronRunner = (() => {
   }
 })()
 
-// Both games' hosts share one Electron process, so either one restarts it.
+// The launcher and both games' hosts share one Electron process, so each restarts it.
 let restartOnBuild = false
 let restartTimer
 const devPlugins = (isDev) ? [{
@@ -30,7 +30,7 @@ const devPlugins = (isDev) ? [{
   setup (build) {
     build.onEnd((result) => {
       if (!restartOnBuild || result.errors.length) return
-      // a change in shared code rebuilds both
+      // a change in shared code rebuilds several
       clearTimeout(restartTimer)
       restartTimer = setTimeout(() => electronRunner.restart(), 200)
     })
@@ -44,14 +44,16 @@ const visionBuild = await esbuild.build({
   outfile: 'dist/vision.js'
 })
 
-await esbuild.build({
+const launcherContext = await esbuild.context({
   entryPoints: ['src/launcher.ts'],
   bundle: true,
   platform: 'node',
   external: ['electron', 'get-windows'],
   define: { 'process.env.KRANGLED_DEV_BUILD': isDev ? '"true"' : 'null' },
-  outfile: 'dist/main.js'
+  outfile: 'dist/main.js',
+  plugins: devPlugins
 })
+await launcherContext.rebuild()
 
 await esbuild.build({
   entryPoints: ['../poe2/main/src/vision/link-worker.ts'],
@@ -96,9 +98,10 @@ const mainContext = await esbuild.context({
 if (isDev) {
   await mainContext.rebuild()
   restartOnBuild = true
+  await launcherContext.watch()
   await poe2Context.watch()
   await mainContext.watch()
 } else {
   await mainContext.rebuild()
-  await Promise.all([mainContext.dispose(), poe2Context.dispose()])
+  await Promise.all([launcherContext.dispose(), mainContext.dispose(), poe2Context.dispose()])
 }

@@ -74,3 +74,33 @@ test('sessions stay inside the output folder', async (t) => {
   assert.deepEqual(fs.readdirSync(directory), ['new'])
   assert.equal(fs.readFileSync(path.join(output, 'ok.csv'), 'utf8'), 'h\nrow\n')
 })
+
+test('a request cannot read files outside the served folder', () => {
+  const { resolveInside } = load('src/send-file.ts')
+  const root = path.resolve('served')
+  assert.equal(resolveInside(root, '/assets/index.js'), path.join(root, 'assets', 'index.js'))
+  assert.equal(resolveInside(root, 'a..b.png'), path.join(root, 'a..b.png'))
+  for (const name of ['../secret', '/../../secret', 'a/../../served-too/secret', '..', '\0']) {
+    assert.equal(resolveInside(root, name), null, JSON.stringify(name))
+  }
+  if (process.platform === 'win32') assert.equal(resolveInside(root, '..\\..\\secret'), null)
+})
+
+test('changing the output folder moves active logging to it', async (t) => {
+  const { directory, writer, send, output } = writerFixture(t)
+  await writer.restart(true, output)
+  send({ action: 'client-log-event', data: { ts: 1 }, close: false })
+  send({ action: 'session', start: true, name: 's', header: 'h' })
+  send({ action: 'log-item', text: 'old' })
+  const next = path.join(directory, 'next')
+  await writer.restart(true, next)
+  send({ action: 'client-log-event', data: { ts: 2 }, close: true })
+  send({ action: 'log-item', text: 'new' })
+  send({ action: 'session', start: false })
+  await writer.queue
+  const read = (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8')
+  assert.equal(read(output, 'client-log.ndjson'), '{"ts":1}\n')
+  assert.equal(read(next, 'client-log.ndjson'), '{"ts":2}\n')
+  assert.equal(read(output, 's.csv'), 'h\nold\n')
+  assert.equal(read(next, 's.csv'), 'h\nnew\n')
+})
