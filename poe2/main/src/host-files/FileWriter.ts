@@ -29,6 +29,9 @@ export class FileWriter {
 
   private session: { name: string; header: string } | null = null;
 
+  /** Folders whose client log was started since the app or a reparse began. */
+  private startedLogs = new Set<string>();
+
   private _enabled = false;
 
   private _currentDateTime = 0;
@@ -64,8 +67,10 @@ export class FileWriter {
     });
   }
 
+  /** Closes the client log, and starts it over with the next event. */
   public flushClientLogFile() {
     this.enqueue(async () => {
+      this.startedLogs.delete(this.uploadsPath);
       if (this.files[FileChannel.ClientLog]) {
         await this.closeChannel(FileChannel.ClientLog);
       }
@@ -82,11 +87,14 @@ export class FileWriter {
     switch (e.action) {
       case "client-log-event":
         if (!this.files[FileChannel.ClientLog]) {
+          // start over once per run, but keep it when returning to a folder
+          const isNew = !this.startedLogs.has(this.uploadsPath);
           await this.openChannel(
             "client-log.ndjson",
             FileChannel.ClientLog,
-            true,
+            isNew,
           );
+          this.startedLogs.add(this.uploadsPath);
         }
         if (e.data.ts < this._currentDateTime) {
           this.logger.write(

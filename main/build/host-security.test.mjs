@@ -104,3 +104,25 @@ test('changing the output folder moves active logging to it', async (t) => {
   assert.equal(read(output, 's.csv'), 'h\nold\n')
   assert.equal(read(next, 's.csv'), 'h\nnew\n')
 })
+
+test('returning to an earlier folder keeps its client log until a reparse', async (t) => {
+  const { directory, writer, send, output } = writerFixture(t)
+  const other = path.join(directory, 'other')
+  const log = (ts) => send({ action: 'client-log-event', data: { ts }, close: false })
+  const read = () => fs.readFileSync(path.join(output, 'client-log.ndjson'), 'utf8')
+  fs.mkdirSync(output, { recursive: true })
+  fs.writeFileSync(path.join(output, 'client-log.ndjson'), 'previous run\n')
+  await writer.restart(true, output)
+  log(1)
+  await writer.restart(true, other)
+  log(2)
+  await writer.restart(true, output)
+  log(3)
+  await writer.queue
+  assert.equal(read(), '{"ts":1}\n{"ts":3}\n')
+  writer.flushClientLogFile()
+  log(4)
+  await writer.restart(true, other) // closes the file, so it can be removed
+  await writer.queue
+  assert.equal(read(), '{"ts":4}\n')
+})
